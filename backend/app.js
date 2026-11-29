@@ -31,6 +31,7 @@ function createApp() {
     app.use('/api/posts', postRoutes);
     app.use('/api/social', socialRoutes);
     app.use('/api', (req, res) => res.status(404).json({ error: 'Khong tim thay API.' }));
+
     app.use('/uploads', express.static(path.join(__dirname, 'public/uploads'), { dotfiles: 'deny' }));
 
     const frontend = path.join(__dirname, '../frontend/dist');

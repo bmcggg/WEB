@@ -6,7 +6,8 @@ import PostList from '../../components/PostList';
 import WidgetFriendSuggestions from '../../components/WidgetFriendSuggestions';
 import NoticeModal from '../../components/NoticeModal';
 import styles from './feed.module.css';
-
+import StoryBar from '../../components/StoryBar';
+import { readUser } from '../../services/api';
 export default function Feed() {
   const [revision, setRevision] = useState(0);
   const [modal, setModal] = useState({
