@@ -78,26 +78,28 @@ export async function fetchAPI(url, { method = 'GET', body, ...config } = {}) {
   }
 
   try {
-    const response = await http.request({
-      url,
-      method,
-      data,
-      ...config,
+    response = await fetch(requestUrl(endpoint), {
+      ...requestOptions,
+      headers,
+      credentials: 'include', // Tự động gửi & nhận HttpOnly Cookie fella_token an toàn
+      cache: 'no-store'
     });
-    return response.status === 204 ? null : response.data;
   } catch (error) {
     if (axios.isCancel(error)) {
       throw new DOMException('The operation was aborted.', 'AbortError');
     }
+    const error = new Error(data?.error || 'Yêu cầu thất bại (' + response.status + ').');
+    error.status = response.status;
+    error.data = data;
     throw error;
   }
 }
 
-export const api = {
-  get: (url, cfg) => unwrap(http.get(url, cfg)),
-  post: (url, body, cfg) => unwrap(http.post(url, body, cfg)),
-  put: (url, body, cfg) => unwrap(http.put(url, body, cfg)),
-  patch: (url, body, cfg) => unwrap(http.patch(url, body, cfg)),
-  delete: (url, cfg) => unwrap(http.delete(url, cfg)),
-  blob: (url, cfg) => unwrap(http.get(url, { ...cfg, responseType: 'blob' })),
-};
+export async function logoutAPI() {
+  try {
+    await fetchAPI('/auth/logout', { method: 'POST' });
+  } catch (_) {}
+  localStorage.removeItem('fella_user');
+  localStorage.removeItem('fella_token');
+  window.dispatchEvent(new Event('fella:session-expired'));
+}

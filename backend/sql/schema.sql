@@ -1,4 +1,4 @@
--- Bảng 1: USERS
+-- Bảng 1: USERS (GRAPH NODE TABLE)
 CREATE TABLE users (
     id INT IDENTITY(1,1) PRIMARY KEY,
     username NVARCHAR(50) NOT NULL UNIQUE,
@@ -6,10 +6,13 @@ CREATE TABLE users (
     password NVARCHAR(255) NOT NULL,
     full_name NVARCHAR(100) NOT NULL,
     avatar NVARCHAR(MAX),
+    cover NVARCHAR(MAX),
     bio NVARCHAR(MAX),
     role NVARCHAR(20) CHECK(role IN ('ADMIN', 'USER')) DEFAULT 'USER',
+    is_verified BIT DEFAULT 0,
+    deleted_at DATETIME2 NULL,
     created_at DATETIME2 DEFAULT GETDATE()
-);
+) AS NODE;
 
 -- Bảng 2: POSTS
 CREATE TABLE posts (
@@ -23,8 +26,54 @@ CREATE TABLE posts (
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
--- Bảng 15: STORIES (tạo trước reactions vì reactions có khóa ngoại tới stories)
-CREATE TABLE stories (
+-- Bảng 3: COMMENTS
+CREATE TABLE comments (
+    id INT IDENTITY(1,1) PRIMARY KEY,
+    post_id INT NOT NULL,
+    user_id INT NOT NULL,
+    content NVARCHAR(MAX) NOT NULL,
+    created_at DATETIME2 DEFAULT GETDATE(),
+    FOREIGN KEY (post_id) REFERENCES posts(id) ON DELETE CASCADE,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE NO ACTION
+);
+
+-- Bảng 4: REACTIONS
+CREATE TABLE reactions (
+    user_id INT NOT NULL,
+    post_id INT NOT NULL,
+    created_at DATETIME2 DEFAULT GETDATE(),
+    type NVARCHAR(20) CHECK(type IN ('LIKE','HEART','SAD','ANGRY','LAUGH')) DEFAULT 'LIKE',
+    PRIMARY KEY (user_id, post_id),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (post_id) REFERENCES posts(id) ON DELETE NO ACTION
+);
+
+-- Bảng 5: FOLLOWS (GRAPH EDGE TABLE)
+CREATE TABLE follows (
+    created_at DATETIME2 DEFAULT GETDATE()
+) AS EDGE;
+
+-- Bảng 5.1: FRIENDS_WITH (GRAPH EDGE TABLE)
+CREATE TABLE friends_with (
+    since DATETIME2 DEFAULT GETDATE()
+) AS EDGE;
+
+-- Bảng 5.2: FRIEND_REQUESTS (TIẾN TRÌNH LỜI MỜI KẾT BẠN)
+CREATE TABLE friend_requests (
+    id INT IDENTITY(1,1) PRIMARY KEY,
+    requester_id INT NOT NULL,
+    receiver_id INT NOT NULL,
+    status NVARCHAR(20) NOT NULL CHECK(status IN ('PENDING', 'ACCEPTED', 'REJECTED')),
+    created_at DATETIME2 DEFAULT GETDATE(),
+    updated_at DATETIME2 DEFAULT GETDATE(),
+    CHECK (requester_id <> receiver_id),
+    CONSTRAINT UQ_friend_req_dir UNIQUE (requester_id, receiver_id),
+    FOREIGN KEY (requester_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (receiver_id) REFERENCES users(id) ON DELETE NO ACTION
+);
+
+-- Bảng 6: SHARES
+CREATE TABLE shares (
     id INT IDENTITY(1,1) PRIMARY KEY,
     user_id INT NOT NULL,
     media_type NVARCHAR(20) NOT NULL DEFAULT 'IMAGE' CHECK (media_type IN ('IMAGE', 'VIDEO')),
@@ -161,7 +210,7 @@ CREATE TABLE shares (
 -- Bảng 14: NOTIFICATIONS
 CREATE TABLE notifications (
     id INT IDENTITY(1,1) PRIMARY KEY,
-    type NVARCHAR(20) CHECK(type IN ('REACTED','COMMENTED','FOLLOWED','MESSAGED')) NOT NULL,
+    type NVARCHAR(20) CHECK(type IN ('REACTED','COMMENTED','FOLLOWED','MESSAGED','FRIEND_REQUEST','FRIEND_ACCEPTED')) NOT NULL,
     sender_id INT NOT NULL,
     receiver_id INT NOT NULL,
     post_id INT,

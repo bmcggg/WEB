@@ -1,29 +1,20 @@
 require('dotenv').config({ path: require('node:path').join(__dirname, '.env') });
-const { getJwtSecret } = require('./config/jwt');
+const createApp = require('./app');
 const { connectDB } = require('./config/database');
 const initDatabase = require('./config/database-init');
-const { createServer } = require('node:http');
-const attachVideoCalls = require('./videoCalls');
-const createApp = require('./app');
-const { startStoryCleanup } = require('./utils/storyCleanup');
-const PORT = Number(process.env.PORT || 5000);
+
+const app = createApp();
 
 async function startServer() {
-    getJwtSecret();
-    await initDatabase();
-    await connectDB();
-
-    const app = createApp();
-    const server = createServer(app);
-    attachVideoCalls(server);
-    server.listen(PORT, () => {
-        console.log(`Server running at: http://localhost:${PORT}`);
-    });
-    startStoryCleanup();
-    return server;
+    try {
+        await initDatabase();
+        await connectDB();
+        const port = process.env.PORT || 5001;
+        app.listen(port, () => console.log('Server running at: http://localhost:' + port));
+    } catch (error) {
+        console.error('Khong the khoi dong server:', error.message);
+        process.exitCode = 1;
+    }
 }
 
-startServer().catch((error) => {
-    console.error('Khong the khoi dong server:', error.message);
-    process.exitCode = 1;
-});
+startServer();
