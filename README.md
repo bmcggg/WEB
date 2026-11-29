@@ -40,11 +40,21 @@ npm install
 ```
 * **Bước 3:** Tạo file .env trong backend
 ```env
-  PORT=5000
-  DB_USER=sa
-  DB_PASSWORD=matkhau_sql_cua_ban
-  DB_SERVER=localhost
-  DB_DATABASE=ten_db_cua_ban
+PORT=5000
+DB_USER=sa
+DB_PASSWORD=matkhau_sql_cua_ban
+DB_SERVER=localhost
+DB_DATABASE=ten_db_cua_ban
+PORT=5000
+DB_USER=sa
+DB_PASSWORD=123456
+DB_SERVER=localhost
+DB_DATABASE=HEY
+JWT_SECRET=my_super_secret_key_123456_secure_token
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_USER=your_email@gmail.com
+SMTP_PASS=your_app_password
 ```
 * **Bước 5:** Tại backend chạy npm start
 
