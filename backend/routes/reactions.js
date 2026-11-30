@@ -1,10 +1,15 @@
+
 const express = require('express');
 const router = express.Router();
-const reactionController = require('../controllers/reactionController');
 
-// GET /api/reactions/post/:postId
-// GET /api/reactions/comment/:commentId
-// GET /api/reactions/story/:storyId
+const reactionController = require('../controllers/reactionController');
+const authenticate = require('../middlewares/authMiddleware');
+
+router.use(authenticate);
+
+// GET /api/reactions/post/:targetId
+// GET /api/reactions/comment/:targetId
+// GET /api/reactions/story/:targetId
 router.get(
     '/:targetType/:targetId',
     reactionController.getReactions

@@ -136,45 +136,82 @@ class AuthService {
     }
 
     // 3. NGHIỆP VỤ GỬI LẠI OTP
-    async resendOtp(email) {
-        if (!email) {
-            const err = new Error('Vui lòng cung cấp email!');
-            err.status = 400;
-            throw err;
-        }
+   
+async resendOtp(email) {
+    console.log('[OTP] Bắt đầu resendOtp');
 
-        const trimmedEmail = email.trim().toLowerCase();
-        const reqFind = new sql.Request();
-        reqFind.input('email', sql.VarChar, trimmedEmail);
-        const res = await reqFind.query(`SELECT id, is_verified FROM users WHERE email = @email`);
-        const user = res.recordset[0];
-
-        if (!user) {
-            const err = new Error('Không tìm thấy tài khoản với email này!');
-            err.status = 404;
-            throw err;
-        }
-        if (user.is_verified) {
-            const err = new Error('Tài khoản này đã được xác thực trước đó!');
-            err.status = 400;
-            throw err;
-        }
-
-        const newOtp = Math.floor(100000 + Math.random() * 900000).toString();
-        try {
-            await redis.set(`otp:${trimmedEmail}`, newOtp, 'EX', 600);
-        } catch (redisErr) {
-            console.error('Lỗi lưu OTP mới vào Redis:', redisErr.message);
-        }
-
-        try {
-            await sendOTP(trimmedEmail, newOtp);
-        } catch (mailErr) {
-            console.error('Lỗi gửi lại email OTP:', mailErr.message);
-        }
-
-        return { message: 'Mã OTP mới đã được gửi vào email của bạn!' };
+    if (!email) {
+        const err = new Error('Vui lòng cung cấp email!');
+        err.status = 400;
+        throw err;
     }
+
+    const trimmedEmail = email.trim().toLowerCase();
+
+    const reqFind = new sql.Request();
+    reqFind.input('email', sql.VarChar, trimmedEmail);
+
+    const res = await reqFind.query(`
+        SELECT id, is_verified
+        FROM users
+        WHERE email = @email
+    `);
+
+    const user = res.recordset[0];
+
+    if (!user) {
+        const err = new Error('Không tìm thấy tài khoản với email này!');
+        err.status = 404;
+        throw err;
+    }
+
+    if (user.is_verified) {
+        const err = new Error('Tài khoản này đã được xác thực trước đó!');
+        err.status = 400;
+        throw err;
+    }
+
+    const newOtp = Math.floor(100000 + Math.random() * 900000).toString();
+
+    // Lưu OTP vào Redis
+    try {
+        await redis.set(`otp:${trimmedEmail}`, newOtp, 'EX', 600);
+        console.log('[OTP] Lưu OTP vào Redis thành công');
+    } catch (redisErr) {
+        console.error('[OTP] Lỗi Redis:', redisErr.message);
+
+        const err = new Error('Không thể lưu mã OTP. Vui lòng kiểm tra kết nối Redis!');
+        err.status = 503;
+        throw err;
+    }
+
+    // Gửi email OTP
+    try {
+        console.log('[OTP] Bắt đầu gọi sendOTP');
+
+        const info = await sendOTP(trimmedEmail, newOtp);
+
+        console.log('[OTP] Gửi email thành công:', info.messageId);
+
+        return {
+            message: 'Mã OTP mới đã được gửi vào email của bạn!'
+        };
+    } catch (mailErr) {
+        console.error('[OTP] Lỗi gửi email:', mailErr.message);
+
+        // Xóa OTP vừa lưu nếu gửi email thất bại
+        try {
+            await redis.del(`otp:${trimmedEmail}`);
+        } catch (delErr) {
+            console.error('[OTP] Không thể xóa OTP:', delErr.message);
+        }
+
+        const err = new Error('Không thể gửi email OTP. Vui lòng thử lại sau!');
+        err.status = 500;
+        throw err;
+    }
+}
+
 
     // 4. NGHIỆP VỤ ĐĂNG NHẬP
     async login({ account, password }) {

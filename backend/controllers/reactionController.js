@@ -21,24 +21,42 @@ function handleError(res, error, defaultMessage) {
 }
 
 
+
 async function getReactions(req, res) {
     try {
         const { targetType } = req.params;
 
-        const targetId = validateId( req.params.targetId, 'ID đối tượng');
+        const targetId = validateId(
+            req.params.targetId,
+            'ID đối tượng'
+        );
 
-        let userId = null;
+        // Lấy ID người dùng từ tài khoản đã xác thực
+        const userId = validateId(
+            req.user?.id,
+            'User ID'
+        );
 
-        if (req.query.userId !== undefined && req.query.userId !== '')
-            userId = validateId(req.query.userId, 'User ID');
-        
-        const data = await reactionService.getReactionStats( targetType, targetId, userId);
+        const data = await reactionService.getReactionStats(
+            targetType,
+            targetId,
+            userId
+        );
 
-        return res.json({success: true, data});
+        return res.json({
+            success: true,
+            data
+        });
+
     } catch (error) {
-        return handleError(res, error, 'Lỗi khi tải reactions.');
+        return handleError(
+            res,
+            error,
+            'Lỗi khi tải reactions.'
+        );
     }
 }
+
 
 async function getReactionUsers(req, res) {
     try {
@@ -52,10 +70,18 @@ async function getReactionUsers(req, res) {
     }
 }
 
+
 async function toggleReaction(req, res) {
     try {
-        const { user_id, post_id, comment_id, story_id, message_id, type} = req.body;
+        const {
+            post_id,
+            comment_id,
+            story_id,
+            message_id,
+            type
+        } = req.body;
 
+        // Xác định đối tượng cần reaction
         const targets = [
             { type: 'post', value: post_id },
             { type: 'comment', value: comment_id },
@@ -63,32 +89,46 @@ async function toggleReaction(req, res) {
             { type: 'message', value: message_id }
         ].filter(item => item.value !== undefined && item.value !== null);
 
-        if (targets.length !== 1)
+        if (targets.length !== 1) {
             return res.status(400).json({
-                success: false, message: 'Chỉ được cung cấp một đối tượng reaction.'
+                success: false,
+                message: 'Chỉ được cung cấp một đối tượng reaction.'
             });
-        
-        const userId = validateId(user_id, 'User ID');
-        const targetId = validateId( targets[0].value, 'ID đối tượng');
+        }
+
+        // Lấy user ID từ tài khoản đã xác thực
+        const userId = validateId(req.user?.id, 'User ID');
+
+        const targetId = validateId(
+            targets[0].value,
+            'ID đối tượng'
+        );
+
         const targetType = targets[0].type;
         const reactionType = String(type || '').toUpperCase();
 
-        if (!reactionService.VALID_TYPES.includes(reactionType)) 
+        if (!reactionService.VALID_TYPES.includes(reactionType)) {
             return res.status(400).json({
-                success: false, message: 'Loại reaction không hợp lệ.'
+                success: false,
+                message: 'Loại reaction không hợp lệ.'
             });
-        
+        }
 
         const data = await reactionService.toggleReaction({
-            userId, targetType, targetId, type: reactionType
+            userId,
+            targetType,
+            targetId,
+            type: reactionType
         });
 
         return res.json({
-            success: true, message: data.message,
+            success: true,
+            message: data.message,
             data: {
                 userReaction: data.userReaction
             }
         });
+
     } catch (error) {
         return handleError(
             res,

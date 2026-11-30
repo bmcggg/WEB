@@ -3,7 +3,9 @@ import axios from 'axios';
 import styles from './Reaction.module.css';
 import ReactionList from './ReactionList';
 
-const API_URL = 'http://localhost:5000/api/reactions';
+import { api } from '../services/api';
+
+const API_URL = '/reactions';
 
 const REACTION_TYPES = [
     { type: 'LIKE', emoji: '👍', label: 'Thích' },
@@ -33,10 +35,12 @@ export default function Reaction({ postId, targetType, targetId, currentUser}) {
             return;
 
         try {
-            const response = await axios.get(`${API_URL}/${targetType}/${id}`,
-                {params: userId ? { userId } : {}});
+            const response = await api.get(
+    `${API_URL}/${targetType}/${id}`
+);
 
-            const data = response.data?.data;
+const data = response.data?.data;
+
 
             if (!data) 
                 throw new Error('Dữ liệu reaction không hợp lệ.');
@@ -75,7 +79,6 @@ export default function Reaction({ postId, targetType, targetId, currentUser}) {
 
         try {
             const payload = {
-                user_id: userId,
                 type
             };
 
@@ -88,7 +91,7 @@ export default function Reaction({ postId, targetType, targetId, currentUser}) {
             else if(targetType === 'message')
                 payload.message_id = id;
 
-            await axios.post(`${API_URL}/toggle`, payload);
+            await api.post(`${API_URL}/toggle`, payload);
 
             await loadReactions();
         } catch (err) {

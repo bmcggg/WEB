@@ -24,14 +24,20 @@ class AuthController {
     }
 
     // POST /api/auth/resend-otp
-    async resendOtp(req, res) {
-        try {
-            const result = await authService.resendOtp(req.body.email);
-            res.json(result);
-        } catch (err) {
-            res.status(err.status || 500).json({ error: err.message });
-        }
+    // POST /api/auth/resend-otp
+async resendOtp(req, res) {
+    console.log('[CONTROLLER] Nhận request resend-otp');
+
+    try {
+        const result = await authService.resendOtp(req.body.email);
+        res.json(result);
+    } catch (err) {
+        console.error('[CONTROLLER] Resend OTP thất bại:', err.message);
+        res.status(err.status || 500).json({
+            error: err.message
+        });
     }
+}
 
     // POST /api/auth/login
     async login(req, res) {
