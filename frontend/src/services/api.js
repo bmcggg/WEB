@@ -3,7 +3,10 @@ import { API_BASE_URL, SESSION_EXPIRED_EVENT } from './config';
 import { session } from './storage';
 
 export const readUser = session.getUser;
-
+export const api = axios.create({
+    baseURL: API_BASE_URL,
+    withCredentials: true
+});
 export function assetUrl(value) {
   if (!value) return '';
   try {
@@ -23,8 +26,7 @@ export class ApiError extends Error {
   }
 }
 
-const http = axios.create({ baseURL: API_BASE_URL });
-
+const http = api;
 // 1 interceptor request duy nhất: kiểm tra URL -> rồi mới gắn token
 http.interceptors.request.use((config) => {
   const base = new URL(API_BASE_URL + '/', window.location.origin);
@@ -65,34 +67,38 @@ http.interceptors.response.use(
 const unwrap = (p) => p.then((res) => (res.status === 204 ? null : res.data));
 
 // Giữ tương thích với các component đang gọi fetchAPI(url, { method, body, ... }).
+// Giữ tương thích với các component đang gọi fetchAPI(url, { method, body, ... }).
 export async function fetchAPI(url, { method = 'GET', body, ...config } = {}) {
-  let data = body;
+    let data = body;
 
-  // Axios nhận object để tự mã hóa JSON và đặt Content-Type phù hợp.
-  if (typeof body === 'string') {
+    // Chuyển JSON string thành object để Axios tự xử lý.
+    if (typeof body === 'string') {
+        try {
+            data = JSON.parse(body);
+        } catch {
+            // Giữ nguyên body nếu không phải JSON.
+        }
+    }
+
     try {
-      data = JSON.parse(body);
-    } catch {
-      // Giữ nguyên body nếu đó không phải JSON.
-    }
-  }
+        return await unwrap(
+            http.request({
+                url,
+                method,
+                data,
+                ...config
+            })
+        );
+    } catch (error) {
+        if (axios.isCancel(error)) {
+            throw new DOMException(
+                'The operation was aborted.',
+                'AbortError'
+            );
+        }
 
-  try {
-    response = await fetch(requestUrl(endpoint), {
-      ...requestOptions,
-      headers,
-      credentials: 'include', // Tự động gửi & nhận HttpOnly Cookie fella_token an toàn
-      cache: 'no-store'
-    });
-  } catch (error) {
-    if (axios.isCancel(error)) {
-      throw new DOMException('The operation was aborted.', 'AbortError');
+        throw error;
     }
-    const error = new Error(data?.error || 'Yêu cầu thất bại (' + response.status + ').');
-    error.status = response.status;
-    error.data = data;
-    throw error;
-  }
 }
 
 export async function logoutAPI() {

@@ -2,7 +2,7 @@ const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const { sql } = require('../config/database');
 const redis = require('../config/redis');
-const { sendOtpEmail } = require('../utils/emailService');
+const { sendOTP } = require('../services/emailService');
 const { getJwtSecret } = require('../config/jwt');
 
 class AuthService {
@@ -76,7 +76,7 @@ class AuthService {
 
         // Gửi email OTP
         try {
-            await sendOtpEmail(trimmedEmail, otpCode);
+            await sendOTP(trimmedEmail, otpCode);
         } catch (mailErr) {
             console.error('Lỗi gửi email OTP:', mailErr.message);
         }
@@ -168,7 +168,7 @@ class AuthService {
         }
 
         try {
-            await sendOtpEmail(trimmedEmail, newOtp);
+            await sendOTP(trimmedEmail, newOtp);
         } catch (mailErr) {
             console.error('Lỗi gửi lại email OTP:', mailErr.message);
         }
