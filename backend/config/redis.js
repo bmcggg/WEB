@@ -10,24 +10,7 @@ const redis = new Redis({
     enableOfflineQueue: false
 });
 
-redis.on('connect', () => {
-    console.log('✅ Đã kết nối Redis');
-});
-
-redis.on('ready', () => {
-    console.log('✅ Redis sẵn sàng nhận lệnh');
-});
-
 redis.on('error', (err) => {
-    console.error('❌ Lỗi Redis:', err.message);
+    console.error('Lỗi Redis:', err.message);
 });
-
-redis.on('close', () => {
-    console.log('⚠️ Kết nối Redis đã đóng');
-});
-
-redis.on('reconnecting', () => {
-    console.log('🔄 Đang thử kết nối lại Redis...');
-});
-
 module.exports = redis;

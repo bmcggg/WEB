@@ -24,7 +24,6 @@ class AuthController {
     }
 
     // POST /api/auth/resend-otp
-    // POST /api/auth/resend-otp
 async resendOtp(req, res) {
     console.log('[CONTROLLER] Nhận request resend-otp');
 
@@ -95,7 +94,6 @@ async resendOtp(req, res) {
     // PUT /api/auth/profile
     async updateProfile(req, res) {
         try {
-            // req.user.id do authenticate middleware gán từ token
             const result = await authService.updateProfile(req.user.id, req.body);
             res.json(result);
         } catch (err) {
@@ -106,7 +104,6 @@ async resendOtp(req, res) {
     // POST /api/auth/update-avatar
     async updateAvatar(req, res) {
         try {
-            // req.user.id do authenticate middleware gán từ token -> Vá triệt để IDOR
             const result = await authService.updateAvatar(req.user.id, req.file);
             res.json(result);
         } catch (err) {
