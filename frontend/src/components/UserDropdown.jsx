@@ -1,5 +1,5 @@
-import React, { useEffect, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import styles from "./userDropdown.module.css";
 import { assetUrl } from "../services/api";
 import { getTheme, toggleTheme } from "../utils/theme";
@@ -16,7 +16,6 @@ export default function UserDropdown({
   const [theme, setCurrentTheme] = useState(getTheme());
   const navigate = useNavigate();
 
-  // Đóng dropdown khi click chuột ra ngoài
   useEffect(() => {
     function handleClickOutside(event) {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
@@ -31,7 +30,6 @@ export default function UserDropdown({
     };
   }, [isOpen, onClose]);
 
-  // Lắng nghe sự kiện thay đổi theme
   useEffect(() => {
     const handleThemeChange = (e) => {
       if (e.detail?.theme) setCurrentTheme(e.detail.theme);
@@ -61,7 +59,6 @@ export default function UserDropdown({
 
   return (
     <div className={styles.dropdownMenu} ref={dropdownRef}>
-      {/* KHỐI XEM TRANG CÁ NHÂN */}
       <div className={styles.profileCard} onClick={handleGoProfile} role="button" tabIndex={0}>
         <div
           className={styles.profileAvatar}
@@ -80,13 +77,11 @@ export default function UserDropdown({
 
       <div className={styles.divider} />
 
-      {/* MỤC BÀI VIẾT ĐÃ LƯU */}
       <div className={styles.menuItem} onClick={handleGoSaved} role="button" tabIndex={0}>
         <div className={styles.iconCircle}>🔖</div>
         <span className={styles.menuLabel}>Bài viết đã lưu</span>
       </div>
 
-      {/* MỤC CHẾ ĐỘ TỐI (DARK MODE TOGGLE) */}
       <div className={styles.menuItem} onClick={handleToggleTheme} role="button" tabIndex={0}>
         <div className={styles.iconCircle}>{isDark ? "☀️" : "🌙"}</div>
         <span className={styles.menuLabel}>
@@ -97,7 +92,6 @@ export default function UserDropdown({
         </div>
       </div>
 
-      {/* MỤC CÀI ĐẶT & QUYỀN RIÊNG TƯ */}
       <div
         className={styles.menuItem}
         onClick={() => {
@@ -111,7 +105,6 @@ export default function UserDropdown({
         <span className={styles.menuLabel}>Cài đặt & quyền riêng tư</span>
       </div>
 
-      {/* MỤC ĐỔI MẬT KHẨU */}
       <div
         className={styles.menuItem}
         onClick={() => {
@@ -125,7 +118,6 @@ export default function UserDropdown({
         <span className={styles.menuLabel}>Đổi mật khẩu</span>
       </div>
 
-      {/* MỤC VÔ HIỆU HÓA TÀI KHOẢN */}
       <div
         className={styles.menuItem}
         onClick={() => {
@@ -141,7 +133,6 @@ export default function UserDropdown({
 
       <div className={styles.divider} />
 
-      {/* MỤC ĐĂNG XUẤT */}
       <div
         className={`${styles.menuItem} ${styles.logoutItem}`}
         onClick={() => {

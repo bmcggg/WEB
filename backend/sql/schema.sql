@@ -21,6 +21,9 @@ BEGIN
         avatar NVARCHAR(MAX) NULL,
         cover NVARCHAR(MAX) NULL,
         bio NVARCHAR(MAX) NULL,
+        birth_date DATE NULL,
+        hometown NVARCHAR(150) NULL,
+        workplace NVARCHAR(150) NULL,
 
         role NVARCHAR(20) NOT NULL
             CONSTRAINT DF_users_role DEFAULT 'USER',
@@ -537,7 +540,9 @@ BEGIN
                     'FOLLOWED',
                     'MESSAGED',
                     'FRIEND_REQUEST',
-                    'FRIEND_ACCEPTED'
+                    'FRIEND_ACCEPTED',
+                    'POSTED',
+                    'SHARED'
                 )
             ),
 

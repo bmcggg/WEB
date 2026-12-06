@@ -31,7 +31,10 @@ export default function Feed() {
             <p className={styles.subtitle}>Những chia sẻ mới từ bạn bè và cộng đồng Fella</p>
           </div>
 
-          {/* WIDGET GỢI Ý KẾT BẠN THÔNG MINH DỰA TRÊN THUẬT TOÁN ĐỒ THỊ */}
+          {/* STORIES */}
+          <StoryBar currentUser={readUser()} />
+
+          {/* Gợi ý kết bạn */}
           <WidgetFriendSuggestions onNotice={(n) => setModal({ isOpen: true, ...n })} />
 
           <CreatePost onCreated={() => setRevision((current) => current + 1)} />

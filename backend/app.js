@@ -11,6 +11,10 @@ const postRoutes = require('./routes/posts');
 const socialRoutes = require('./routes/social');
 const commentRoutes = require('./routes/comments');
 const reactionRoutes = require('./routes/reactions');
+const storyRoutes = require('./routes/stories');
+const conversationRoutes = require('./routes/conversations');
+const searchRoutes = require('./routes/search');
+const notificationRoutes = require('./routes/notifications');
 
 function createApp() {
     const app = express();
@@ -34,6 +38,10 @@ function createApp() {
     app.use('/api/social', socialRoutes);
     app.use('/api/comments', commentRoutes);
     app.use('/api/reactions', reactionRoutes);
+    app.use('/api/stories', storyRoutes);
+    app.use('/api/conversations', conversationRoutes);
+    app.use('/api/search', searchRoutes);
+    app.use('/api/notifications', notificationRoutes);
     app.use('/api', (req, res) => res.status(404).json({ error: 'Khong tim thay API.' }));
 
     app.use('/uploads', express.static(path.join(__dirname, 'public/uploads'), { dotfiles: 'deny' }));
@@ -41,7 +49,10 @@ function createApp() {
     const frontend = path.join(__dirname, '../frontend/dist');
     if (fs.existsSync(path.join(frontend, 'index.html'))) {
         app.use(express.static(frontend));
-        app.get(['/', '/login', '/register', '/verify-otp', '/feed', '/profile', '/saved'], (req, res) => res.sendFile(path.join(frontend, 'index.html')));
+        app.get(
+            ['/', '/login', '/register', '/verify-otp', '/forgot-password', '/feed', '/friends', '/profile', '/saved', '/chat', '/notifications', '/search'],
+            (req, res) => res.sendFile(path.join(frontend, 'index.html'))
+        );
     }
 
     app.use((error, req, res, next) => {

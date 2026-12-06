@@ -21,6 +21,7 @@ export default function CreatePost({ onCreated }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const inputRef = useRef(null);
+  const imageInputRef = useRef(null);
 
   const chooseFiles = (event) => {
     const selected = [...files, ...event.target.files];
@@ -47,10 +48,10 @@ export default function CreatePost({ onCreated }) {
     setFiles(selected);
   };
 
-  const handleOpenWithMedia = () => {
+  const openPicker = (ref) => {
     setIsOpenModal(true);
     setTimeout(() => {
-      if (inputRef.current) inputRef.current.click();
+      if (ref.current) ref.current.click();
     }, 100);
   };
 
@@ -106,28 +107,19 @@ export default function CreatePost({ onCreated }) {
           <button
             type="button"
             className={styles.fbActionBtn}
-            onClick={() => setIsOpenModal(true)}
-          >
-            <span className={styles.iconLive}>📹</span>
-            <span>Video trực tiếp</span>
-          </button>
-
-          <button
-            type="button"
-            className={styles.fbActionBtn}
-            onClick={handleOpenWithMedia}
+            onClick={() => openPicker(imageInputRef)}
           >
             <span className={styles.iconPhoto}>🖼️</span>
-            <span>Ảnh/video</span>
+            <span>Ảnh</span>
           </button>
 
           <button
             type="button"
             className={styles.fbActionBtn}
-            onClick={() => setIsOpenModal(true)}
+            onClick={() => openPicker(inputRef)}
           >
-            <span className={styles.iconReel}>🎬</span>
-            <span>Thước phim</span>
+            <span className={styles.iconPhoto}>📎</span>
+            <span>Đính kèm tệp</span>
           </button>
         </div>
       </section>
@@ -207,6 +199,16 @@ export default function CreatePost({ onCreated }) {
               )}
 
               <input
+                ref={imageInputRef}
+                type="file"
+                accept=".jpg,.jpeg,.png,.webp"
+                multiple
+                hidden
+                onChange={chooseFiles}
+                disabled={busy}
+              />
+
+              <input
                 ref={inputRef}
                 type="file"
                 accept=".jpg,.jpeg,.png,.webp,.pdf"
@@ -216,11 +218,23 @@ export default function CreatePost({ onCreated }) {
                 disabled={busy}
               />
 
-              <div
-                className={styles.fbMediaDropzone}
-                onClick={() => inputRef.current?.click()}
-              >
-                🖼️ Thêm ảnh hoặc tệp đính kèm vào bài viết
+              <div className={styles.fbComposerActions} style={{ gap: '8px', marginTop: '8px' }}>
+                <button
+                  type="button"
+                  className={styles.fbActionBtn}
+                  onClick={() => imageInputRef.current?.click()}
+                  disabled={busy}
+                >
+                  <span>🖼️ Ảnh</span>
+                </button>
+                <button
+                  type="button"
+                  className={styles.fbActionBtn}
+                  onClick={() => inputRef.current?.click()}
+                  disabled={busy}
+                >
+                  <span>📎 Đính kèm tệp</span>
+                </button>
               </div>
 
               {error && <p className={styles.error}>{error}</p>}

@@ -6,26 +6,68 @@ import PostList from '../../components/PostList';
 import NoticeModal from '../../components/NoticeModal';
 import MutualFriendsModal from '../../components/MutualFriendsModal';
 import SocialGraphModal from '../../components/SocialGraphModal';
-import { assetUrl, fetchAPI, logoutAPI } from '../../services/api';
+import FollowListModal from '../../components/FollowListModal';
+import { assetUrl, fetchAPI } from '../../services/api';
+import { acquireMedia } from '../../services/media';
 import styles from './profile.module.css';
 
-const MAX_BIO_LENGTH = 101; // Chuẩn Facebook bio 101 ký tự
+const MAX_BIO_LENGTH = 101;
 
 function readUser() {
   try { return JSON.parse(localStorage.getItem('fella_user') || 'null'); }
   catch { return null; }
 }
 
+function formatBirthDate(value) {
+  if (!value) return '';
+  const parts = String(value).slice(0, 10).split('-');
+  return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : value;
+}
+
+function AuthPhoto({ url, alt }) {
+  const [src, setSrc] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    const handle = acquireMedia(url);
+    handle.promise
+      .then((objectUrl) => {
+        if (active) setSrc(objectUrl);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+      handle.release();
+    };
+  }, [url]);
+
+  return src ? (
+    <img
+      src={src}
+      alt={alt || 'Ảnh đã tải lên'}
+      style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+    />
+  ) : null;
+}
+
 export default function Profile() {
   const [profile, setProfile] = useState(null);
   const [friends, setFriends] = useState([]);
+  const [photos, setPhotos] = useState([]);
   const [isEditing, setIsEditing] = useState(false);
-  const [editForm, setEditForm] = useState({ full_name: '', bio: '' });
+  const [editForm, setEditForm] = useState({
+    full_name: '',
+    bio: '',
+    birth_date: '',
+    hometown: '',
+    workplace: '',
+  });
   const [saving, setSaving] = useState(false);
   const [activeTab, setActiveTab] = useState('all');
   const [postRevision, setPostRevision] = useState(0);
   const [isMutualModalOpen, setIsMutualModalOpen] = useState(false);
   const [isGraphModalOpen, setIsGraphModalOpen] = useState(false);
+  const [followListType, setFollowListType] = useState(null);
 
   const [modal, setModal] = useState({
     isOpen: false,
@@ -44,7 +86,6 @@ export default function Profile() {
   const targetUserId = searchParams.get('id') || currentUser?.id;
   const isOwnProfile = String(currentUser?.id) === String(targetUserId);
 
-  // Load Profile & Friends
   useEffect(() => {
     if (!targetUserId) {
       navigate('/login', { replace: true });
@@ -52,15 +93,19 @@ export default function Profile() {
     }
     let active = true;
 
-    // 1. Tải thông tin hồ sơ
     fetchAPI(`/auth/profile/${encodeURIComponent(targetUserId)}`)
       .then((response) => {
         if (active) {
           const data = response.data || response;
+          setActiveTab('all');
+          setIsEditing(false);
           setProfile(data);
           setEditForm({
             full_name: data.full_name || '',
             bio: data.bio || '',
+            birth_date: data.birth_date || '',
+            hometown: data.hometown || '',
+            workplace: data.workplace || '',
           });
         }
       })
@@ -68,7 +113,6 @@ export default function Profile() {
         if (active) setProfile({ error: error.message });
       });
 
-    // 2. Tải danh sách bạn bè chính thức từ Graph
     fetchAPI(`/social/friends/${encodeURIComponent(targetUserId)}`)
       .then((response) => {
         if (active) {
@@ -82,36 +126,69 @@ export default function Profile() {
     };
   }, [navigate, targetUserId]);
 
-  // CẬP NHẬT ẢNH ĐẠI DIỆN
-  const handleAvatarChange = async (event) => {
+  useEffect(() => {
+    if (!targetUserId) return;
+    let active = true;
+    fetchAPI(`/posts/user/${encodeURIComponent(targetUserId)}?page=1&limit=30`)
+      .then((res) => {
+        if (!active) return;
+        const collected = [];
+        for (const post of res.data || []) {
+          for (const item of post.media || []) {
+            if (item.media_type === 'IMAGE') {
+              collected.push({ id: `${post.id}-${item.id}`, media_url: item.media_url });
+            }
+          }
+        }
+        setPhotos(collected);
+      })
+      .catch(() => {
+        if (active) setPhotos([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [targetUserId, postRevision]);
+
+  const uploadProfileImage = async ({
+    event,
+    field,
+    endpoint,
+    successTitle,
+    successMessage,
+    errorTitle,
+    errorMessage,
+  }) => {
     const file = event.target.files?.[0];
     if (!file || !currentUser) return;
     const formData = new FormData();
-    formData.append('avatar', file);
+    formData.append(field, file);
 
     try {
-      const result = await fetchAPI('/auth/update-avatar', {
+      const result = await fetchAPI(endpoint, {
         method: 'POST',
         body: formData,
       });
 
-      const updatedUser = { ...currentUser, avatar: result.avatar };
+      const nextUrl = result[field];
+      const updatedUser = { ...currentUser, [field]: nextUrl };
       localStorage.setItem('fella_user', JSON.stringify(updatedUser));
-      setProfile((current) => ({ ...current, avatar: result.avatar }));
+      setProfile((current) => ({ ...current, [field]: nextUrl, posts_count: (current?.posts_count || 0) + 1 }));
+      setPostRevision((prev) => prev + 1);
 
       setModal({
         isOpen: true,
         type: 'success',
-        title: 'Đổi ảnh đại diện thành công!',
-        message: 'Ảnh đại diện mới của bạn đã được cập nhật.',
+        title: successTitle,
+        message: successMessage,
         confirmText: 'OK',
       });
     } catch (error) {
       setModal({
         isOpen: true,
         type: 'error',
-        title: 'Tải ảnh thất bại',
-        message: error.message || 'Không thể tải ảnh lên. Vui lòng thử lại!',
+        title: errorTitle,
+        message: error.message || errorMessage,
         confirmText: 'Đóng',
       });
     } finally {
@@ -119,42 +196,28 @@ export default function Profile() {
     }
   };
 
-  // CẬP NHẬT ẢNH BÌA THẬT LÊN SERVER
-  const handleCoverChange = async (event) => {
-    const file = event.target.files?.[0];
-    if (!file || !currentUser) return;
-    const formData = new FormData();
-    formData.append('cover', file);
+  const handleAvatarChange = (event) =>
+    uploadProfileImage({
+      event,
+      field: 'avatar',
+      endpoint: '/auth/update-avatar',
+      successTitle: 'Đổi ảnh đại diện thành công',
+      successMessage: 'Ảnh đại diện mới đã được cập nhật.',
+      errorTitle: 'Tải ảnh thất bại',
+      errorMessage: 'Không thể tải ảnh lên, vui lòng thử lại.',
+    });
 
-    try {
-      const result = await fetchAPI('/auth/update-cover', {
-        method: 'POST',
-        body: formData,
-      });
+  const handleCoverChange = (event) =>
+    uploadProfileImage({
+      event,
+      field: 'cover',
+      endpoint: '/auth/update-cover',
+      successTitle: 'Đã cập nhật ảnh bìa',
+      successMessage: 'Ảnh bìa đã được cập nhật.',
+      errorTitle: 'Tải ảnh bìa thất bại',
+      errorMessage: 'Không thể tải ảnh bìa lên, vui lòng thử lại.',
+    });
 
-      setProfile((current) => ({ ...current, cover: result.cover }));
-
-      setModal({
-        isOpen: true,
-        type: 'success',
-        title: 'Đã cập nhật ảnh bìa!',
-        message: 'Ảnh bìa mới đã được lưu thành công trên trang cá nhân của bạn.',
-        confirmText: 'OK',
-      });
-    } catch (error) {
-      setModal({
-        isOpen: true,
-        type: 'error',
-        title: 'Tải ảnh bìa thất bại',
-        message: error.message || 'Không thể tải ảnh bìa lên. Vui lòng thử lại!',
-        confirmText: 'Đóng',
-      });
-    } finally {
-      event.target.value = '';
-    }
-  };
-
-  // LƯU THÔNG TIN PROFILE (BIO, HỌ TÊN)
   const handleSaveProfile = async (e) => {
     e.preventDefault();
     if (!editForm.full_name.trim()) {
@@ -162,49 +225,51 @@ export default function Profile() {
         isOpen: true,
         type: 'error',
         title: 'Thiếu thông tin',
-        message: 'Họ và tên không được để trống!',
-        confirmText: 'Đã hiểu',
+        message: 'Họ và tên không được để trống.',
+        confirmText: 'Đóng',
       });
       return;
     }
 
     setSaving(true);
     try {
+      const payload = {
+        full_name: editForm.full_name.trim(),
+        bio: editForm.bio.trim(),
+        birth_date: editForm.birth_date.trim() || null,
+        hometown: editForm.hometown.trim() || null,
+        workplace: editForm.workplace.trim() || null,
+      };
       await fetchAPI('/auth/profile', {
         method: 'PUT',
-        body: JSON.stringify({
-          full_name: editForm.full_name.trim(),
-          bio: editForm.bio.trim(),
-        }),
+        body: JSON.stringify(payload),
       });
 
       const updatedUser = {
         ...currentUser,
-        full_name: editForm.full_name.trim(),
-        bio: editForm.bio.trim(),
+        ...payload,
       };
       localStorage.setItem('fella_user', JSON.stringify(updatedUser));
 
       setProfile((current) => ({
         ...current,
-        full_name: editForm.full_name.trim(),
-        bio: editForm.bio.trim(),
+        ...payload,
       }));
       setIsEditing(false);
 
       setModal({
         isOpen: true,
         type: 'success',
-        title: 'Cập nhật thành công!',
-        message: 'Thông tin trang cá nhân của bạn đã được lưu lại.',
-        confirmText: 'Tuyệt vời',
+        title: 'Cập nhật thành công',
+        message: 'Thông tin trang cá nhân đã được lưu.',
+        confirmText: 'OK',
       });
     } catch (error) {
       setModal({
         isOpen: true,
         type: 'error',
         title: 'Lỗi cập nhật',
-        message: error.message || 'Không thể cập nhật hồ sơ cá nhân!',
+        message: error.message || 'Không thể cập nhật hồ sơ cá nhân.',
         confirmText: 'Đóng',
       });
     } finally {
@@ -212,7 +277,19 @@ export default function Profile() {
     }
   };
 
-  // HÀNH ĐỘNG FOLLOW / UNFOLLOW
+  const handleCancelEdit = () => {
+    setIsEditing(false);
+    if (profile && !profile.error) {
+      setEditForm({
+        full_name: profile.full_name || '',
+        bio: profile.bio || '',
+        birth_date: profile.birth_date || '',
+        hometown: profile.hometown || '',
+        workplace: profile.workplace || '',
+      });
+    }
+  };
+
   const handleFollow = async () => {
     try {
       await fetchAPI(`/social/follow/${targetUserId}`, { method: 'POST' });
@@ -222,7 +299,7 @@ export default function Profile() {
         relationship: { ...(prev.relationship || {}), is_following: true },
       }));
     } catch (err) {
-      setModal({ isOpen: true, type: 'error', title: 'Lỗi', message: err.message });
+      setModal({ isOpen: true, type: 'error', title: 'Lỗi', message: err.message, confirmText: 'Đóng' });
     }
   };
 
@@ -235,11 +312,10 @@ export default function Profile() {
         relationship: { ...(prev.relationship || {}), is_following: false },
       }));
     } catch (err) {
-      setModal({ isOpen: true, type: 'error', title: 'Lỗi', message: err.message });
+      setModal({ isOpen: true, type: 'error', title: 'Lỗi', message: err.message, confirmText: 'Đóng' });
     }
   };
 
-  // HÀNH ĐỘNG GỬI LỜI MỜI KẾT BẠN
   const handleSendFriendRequest = async () => {
     try {
       await fetchAPI(`/social/friends/request/${targetUserId}`, { method: 'POST' });
@@ -255,21 +331,24 @@ export default function Profile() {
         isOpen: true,
         type: 'success',
         title: 'Đã gửi lời mời',
-        message: 'Lời mời kết bạn đã được gửi thành công!',
+        message: 'Lời mời kết bạn đã được gửi.',
         confirmText: 'OK',
       });
     } catch (err) {
-      setModal({ isOpen: true, type: 'error', title: 'Lỗi', message: err.message });
+      setModal({ isOpen: true, type: 'error', title: 'Lỗi', message: err.message, confirmText: 'Đóng' });
     }
   };
 
-  // HÀNH ĐỘNG CHẤP NHẬN LỜI MỜI KẾT BẠN
   const handleAcceptFriend = async () => {
     try {
       await fetchAPI(`/social/friends/accept/${targetUserId}`, { method: 'PUT' });
+      const friendsRes = await fetchAPI(`/social/friends/${encodeURIComponent(targetUserId)}`).catch(() => null);
+      if (friendsRes?.data) {
+        setFriends(friendsRes.data);
+      }
       setProfile((prev) => ({
         ...prev,
-        friends_count: (prev.friends_count || 0) + 1,
+        friends_count: friendsRes?.data ? friendsRes.data.length : (prev.friends_count || 0) + 1,
         relationship: {
           ...(prev.relationship || {}),
           friendship_status: 'ACCEPTED',
@@ -279,29 +358,36 @@ export default function Profile() {
         isOpen: true,
         type: 'success',
         title: 'Thành công',
-        message: 'Hai bạn hiện đã là bạn bè trên Fella!',
-        confirmText: 'Tuyệt vời',
+        message: 'Hai bạn đã trở thành bạn bè.',
+        confirmText: 'OK',
       });
     } catch (err) {
-      setModal({ isOpen: true, type: 'error', title: 'Lỗi', message: err.message });
+      setModal({ isOpen: true, type: 'error', title: 'Lỗi', message: err.message, confirmText: 'Đóng' });
     }
   };
 
-  // HÀNH ĐỘNG HỦY KẾT BẠN / HỦY LỜI MỜI
   const handleRemoveFriend = async () => {
     setModal({
       isOpen: true,
       type: 'info',
       title: 'Xác nhận',
-      message: 'Bạn có chắc chắn muốn hủy kết bạn / xóa lời mời với người dùng này không?',
+      message: 'Xác nhận hủy kết bạn hoặc xóa lời mời?',
       confirmText: 'Xác nhận',
       cancelText: 'Hủy',
       onConfirm: async () => {
         try {
           await fetchAPI(`/social/friends/${targetUserId}`, { method: 'DELETE' });
+          const friendsRes = await fetchAPI(`/social/friends/${encodeURIComponent(targetUserId)}`).catch(() => null);
+          if (friendsRes?.data) {
+            setFriends(friendsRes.data);
+          }
           setProfile((prev) => ({
             ...prev,
-            friends_count: Math.max(0, (prev.friends_count || 0) - 1),
+            friends_count: friendsRes?.data
+              ? friendsRes.data.length
+              : prev?.relationship?.friendship_status === 'ACCEPTED'
+                ? Math.max(0, (prev.friends_count || 0) - 1)
+                : prev.friends_count,
             relationship: {
               ...(prev.relationship || {}),
               friendship_status: 'NONE',
@@ -309,7 +395,7 @@ export default function Profile() {
             },
           }));
         } catch (err) {
-          setModal({ isOpen: true, type: 'error', title: 'Lỗi', message: err.message });
+          setModal({ isOpen: true, type: 'error', title: 'Lỗi', message: err.message, confirmText: 'Đóng' });
         }
       },
     });
@@ -323,9 +409,7 @@ export default function Profile() {
     <div className={styles.profilePage}>
       <Navbar />
 
-      {/* KHU VỰC ĐỈNH PROFILE: KHUNG ẢNH BÌA & AVATAR ĐÈ LÊN */}
       <div className={styles.headerContainer}>
-        {/* KHUNG ẢNH BÌA CHUẨN FACEBOOK */}
         <div className={styles.coverWrapper} style={coverBg}>
           {isOwnProfile && (
             <>
@@ -343,7 +427,6 @@ export default function Profile() {
           )}
         </div>
 
-        {/* KHU VỰC THÔNG TIN NGƯỜI DÙNG & AVATAR TRÒN LỚN */}
         <div className={styles.profileHeaderContent}>
           <div className={styles.avatarOverlapWrapper}>
             <div className={styles.avatarLg} style={avatar}>
@@ -371,13 +454,53 @@ export default function Profile() {
                 {profile?.error ? 'Không thể tải' : (profile?.full_name || profile?.username || 'Đang tải...')}
               </h1>
               <div className={styles.statsSubtitle} style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                <span>{friends.length || profile?.friends_count || 0} bạn bè</span>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('friends')}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    color: 'inherit',
+                    font: 'inherit',
+                    cursor: 'pointer',
+                    padding: 0,
+                  }}
+                >
+                  {profile?.friends_count ?? friends.length ?? 0} bạn bè
+                </button>
                 <span className={styles.dot}>•</span>
-                <span>{profile?.followers_count || 0} người theo dõi</span>
+                <button
+                  type="button"
+                  onClick={() => setFollowListType('followers')}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    color: 'inherit',
+                    font: 'inherit',
+                    cursor: 'pointer',
+                    padding: 0,
+                  }}
+                  title="Xem danh sách người theo dõi"
+                >
+                  {profile?.followers_count || 0} người theo dõi
+                </button>
                 <span className={styles.dot}>•</span>
-                <span>{profile?.following_count || 0} đang theo dõi</span>
+                <button
+                  type="button"
+                  onClick={() => setFollowListType('following')}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    color: 'inherit',
+                    font: 'inherit',
+                    cursor: 'pointer',
+                    padding: 0,
+                  }}
+                  title="Xem danh sách đang theo dõi"
+                >
+                  {profile?.following_count || 0} đang theo dõi
+                </button>
 
-                {/* HIỂN THỊ SỐ BẠN CHUNG VÀ MỞ MODAL BẠN CHUNG */}
                 {profile?.relationship?.mutual_friends_count > 0 && (
                   <>
                     <span className={styles.dot}>•</span>
@@ -393,7 +516,7 @@ export default function Profile() {
                         padding: 0,
                         fontSize: 'inherit',
                       }}
-                      title="Bấm để xem danh sách bạn chung"
+                      title="Xem danh sách bạn chung"
                     >
                       🔗 {profile.relationship.mutual_friends_count} bạn chung
                     </button>
@@ -405,7 +528,6 @@ export default function Profile() {
               )}
             </div>
 
-            {/* CỤM NÚT HÀNH ĐỘNG */}
             {isOwnProfile ? (
               <div className={styles.headerButtons} style={{ display: 'flex', gap: '8px' }}>
                 <button
@@ -428,14 +550,13 @@ export default function Profile() {
                     cursor: 'pointer',
                     border: '1px solid var(--border-color)',
                   }}
-                  title="Xem trực quan đồ thị mạng lưới bạn bè"
+                  title="Xem mạng lưới bạn bè"
                 >
-                  🌐 Đồ thị bạn bè
+                  🌐 Mạng lưới bạn bè
                 </button>
               </div>
             ) : (
               <div className={styles.headerButtons} style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                {/* 1. NÚT KẾT BẠN / BẠN BÈ / HỦY LỜI MỜI */}
                 {profile?.relationship?.friendship_status === 'ACCEPTED' ? (
                   <button
                     type="button"
@@ -521,7 +642,6 @@ export default function Profile() {
                   </button>
                 )}
 
-                {/* 2. NÚT FOLLOW / UNFOLLOW */}
                 {profile?.relationship?.is_following ? (
                   <button
                     type="button"
@@ -556,7 +676,6 @@ export default function Profile() {
                   </button>
                 )}
 
-                {/* 3. NÚT ĐỒ THỊ MẠNG LƯỚI */}
                 <button
                   type="button"
                   onClick={() => setIsGraphModalOpen(true)}
@@ -569,15 +688,14 @@ export default function Profile() {
                     cursor: 'pointer',
                     border: '1px solid var(--border-color)',
                   }}
-                  title="Xem trực quan đồ thị mạng lưới quan hệ"
+                  title="Xem mạng lưới bạn bè"
                 >
-                  🌐 Đồ thị bạn bè
+                  🌐 Mạng lưới bạn bè
                 </button>
               </div>
             )}
           </div>
 
-          {/* FORM CHỈNH SỬA THÔNG TIN */}
           {isEditing && (
             <form onSubmit={handleSaveProfile} className={styles.editFormCard}>
               <div style={{ marginBottom: '12px' }}>
@@ -605,6 +723,40 @@ export default function Profile() {
                 </div>
               </div>
 
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px', marginBottom: '16px' }}>
+                <div>
+                  <label className={styles.formLabel}>Ngày sinh</label>
+                  <input
+                    type="date"
+                    className={styles.formInput}
+                    value={editForm.birth_date}
+                    onChange={(e) => setEditForm({ ...editForm, birth_date: e.target.value })}
+                  />
+                </div>
+                <div>
+                  <label className={styles.formLabel}>Quê quán</label>
+                  <input
+                    type="text"
+                    className={styles.formInput}
+                    maxLength={150}
+                    value={editForm.hometown}
+                    onChange={(e) => setEditForm({ ...editForm, hometown: e.target.value })}
+                    placeholder="Ví dụ: Hà Nội"
+                  />
+                </div>
+                <div>
+                  <label className={styles.formLabel}>Nơi làm việc</label>
+                  <input
+                    type="text"
+                    className={styles.formInput}
+                    maxLength={150}
+                    value={editForm.workplace}
+                    onChange={(e) => setEditForm({ ...editForm, workplace: e.target.value })}
+                    placeholder="Ví dụ: Đại học Bách khoa Hà Nội"
+                  />
+                </div>
+              </div>
+
               <div style={{ display: 'flex', gap: '8px' }}>
                 <button
                   type="submit"
@@ -615,7 +767,7 @@ export default function Profile() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setIsEditing(false)}
+                  onClick={handleCancelEdit}
                   className={styles.btnCancelEdit}
                 >
                   Hủy
@@ -626,14 +778,20 @@ export default function Profile() {
 
           <div className={styles.divider} />
 
-          {/* THANH TABS FACEBOOK CHUẨN */}
           <nav className={styles.tabsNav}>
             <button
               type="button"
               className={`${styles.tabItem} ${activeTab === 'all' ? styles.tabItemActive : ''}`}
               onClick={() => setActiveTab('all')}
             >
-              Tất cả bài viết
+              Bài viết
+            </button>
+            <button
+              type="button"
+              className={`${styles.tabItem} ${activeTab === 'about' ? styles.tabItemActive : ''}`}
+              onClick={() => setActiveTab('about')}
+            >
+              Giới thiệu
             </button>
             <button
               type="button"
@@ -642,15 +800,19 @@ export default function Profile() {
             >
               Bạn bè ({friends.length})
             </button>
+            <button
+              type="button"
+              className={`${styles.tabItem} ${activeTab === 'photos' ? styles.tabItemActive : ''}`}
+              onClick={() => setActiveTab('photos')}
+            >
+              Ảnh ({photos.length})
+            </button>
           </nav>
         </div>
       </div>
 
-      {/* BỐ CỤC DƯỚI */}
       <div className={styles.profileBodyLayout}>
-        {/* CỘT TRÁI (~360px): GIỚI THIỆU & CARD BẠN BÈ THẬT */}
         <aside className={styles.leftCol}>
-          {/* CARD GIỚI THIỆU */}
           <section className={styles.card}>
             <h3 className={styles.cardTitle}>Giới thiệu</h3>
             {profile?.bio ? (
@@ -658,18 +820,76 @@ export default function Profile() {
                 {profile.bio}
               </p>
             ) : null}
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: isOwnProfile ? '14px' : '0', fontSize: '14px', color: 'var(--text-primary)' }}>
+              {profile?.workplace && (
+                <div>💼 Làm việc tại <strong>{profile.workplace}</strong></div>
+              )}
+              {profile?.hometown && (
+                <div>🏠 Đến từ <strong>{profile.hometown}</strong></div>
+              )}
+              {profile?.birth_date && (
+                <div>🎂 Sinh ngày <strong>{formatBirthDate(profile.birth_date)}</strong></div>
+              )}
+              {!profile?.bio && !profile?.workplace && !profile?.hometown && !profile?.birth_date && (
+                <p style={{ color: 'var(--text-secondary)', fontSize: '13px', margin: 0 }}>
+                  Chưa có thông tin giới thiệu.
+                </p>
+              )}
+            </div>
+
             {isOwnProfile && (
               <button
                 type="button"
                 className={styles.btnSecondaryFull}
                 onClick={() => setIsEditing(true)}
               >
-                {profile?.bio ? 'Chỉnh sửa tiểu sử' : 'Thêm tiểu sử'}
+                Chỉnh sửa chi tiết
               </button>
             )}
           </section>
 
-          {/* CARD BẠN BÈ THỰC TẾ TỪ CƠ SỞ DỮ LIỆU ĐỒ THỊ */}
+          <section className={styles.card}>
+            <div className={styles.cardHeaderFlex}>
+              <div>
+                <h3 className={styles.cardTitle}>Ảnh</h3>
+                <p className={styles.cardSubText}>{photos.length} ảnh</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveTab('photos')}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  color: 'var(--primary)',
+                  fontSize: '13px',
+                  fontWeight: '600',
+                  cursor: 'pointer',
+                }}
+              >
+                Xem tất cả ảnh
+              </button>
+            </div>
+
+            {photos.length === 0 ? (
+              <p style={{ color: 'var(--text-secondary)', fontSize: '13px', margin: '8px 0' }}>
+                Chưa có ảnh nào được tải lên.
+              </p>
+            ) : (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '4px', marginTop: '10px', borderRadius: '8px', overflow: 'hidden' }}>
+                {photos.slice(0, 9).map((photo) => (
+                  <div
+                    key={photo.id}
+                    onClick={() => setActiveTab('photos')}
+                    style={{ aspectRatio: '1 / 1', backgroundColor: 'var(--bg-hover)', cursor: 'pointer', overflow: 'hidden' }}
+                  >
+                    <AuthPhoto url={photo.media_url} alt="Ảnh cá nhân" />
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
           <section className={styles.card}>
             <div className={styles.cardHeaderFlex}>
               <div>
@@ -752,7 +972,6 @@ export default function Profile() {
           </section>
         </aside>
 
-        {/* CỘT PHẢI: BÀI VIẾT HOẶC DANH SÁCH BẠN BÈ */}
         <main className={styles.rightCol}>
           {activeTab === 'all' && (
             <>
@@ -772,11 +991,98 @@ export default function Profile() {
                 <PostList
                   key={`${targetUserId}-${postRevision}`}
                   endpoint={`/posts/user/${encodeURIComponent(targetUserId)}`}
-                  emptyMessage="Chưa có bài viết nào bạn được phép xem."
+                  emptyMessage="Chưa có bài viết nào."
                   onDeleted={() => setProfile((current) => current ? { ...current, posts_count: Math.max(0, (current.posts_count || 0) - 1) } : current)}
                 />
               )}
             </>
+          )}
+
+          {activeTab === 'about' && (
+            <section style={{ backgroundColor: 'var(--bg-card)', borderRadius: '10px', padding: '20px', border: '1px solid var(--border-color)', boxShadow: 'var(--shadow)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', paddingBottom: '12px', borderBottom: '1px solid var(--border-color)' }}>
+                <h2 style={{ margin: 0, fontSize: '20px', fontWeight: '700', color: 'var(--text-primary)' }}>
+                  Giới thiệu
+                </h2>
+                {isOwnProfile && (
+                  <button
+                    type="button"
+                    className={styles.btnFilter}
+                    onClick={() => setIsEditing(true)}
+                  >
+                    ✏️ Chỉnh sửa thông tin
+                  </button>
+                )}
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', fontSize: '15px', color: 'var(--text-primary)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                  <span style={{ fontSize: '20px' }}>📝</span>
+                  <div>
+                    <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>Tiểu sử</div>
+                    <div>{profile?.bio || 'Chưa cập nhật'}</div>
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                  <span style={{ fontSize: '20px' }}>💼</span>
+                  <div>
+                    <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>Nơi làm việc</div>
+                    <div>{profile?.workplace || 'Chưa cập nhật'}</div>
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                  <span style={{ fontSize: '20px' }}>🏠</span>
+                  <div>
+                    <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>Quê quán</div>
+                    <div>{profile?.hometown || 'Chưa cập nhật'}</div>
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                  <span style={{ fontSize: '20px' }}>🎂</span>
+                  <div>
+                    <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>Ngày sinh</div>
+                    <div>{profile?.birth_date ? formatBirthDate(profile.birth_date) : 'Chưa cập nhật'}</div>
+                  </div>
+                </div>
+
+                {profile?.created_at && (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                    <span style={{ fontSize: '20px' }}>🕒</span>
+                    <div>
+                      <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>Tham gia Fella</div>
+                      <div>{formatBirthDate(profile.created_at)}</div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </section>
+          )}
+
+          {activeTab === 'photos' && (
+            <section style={{ backgroundColor: 'var(--bg-card)', borderRadius: '10px', padding: '16px', border: '1px solid var(--border-color)', boxShadow: 'var(--shadow)' }}>
+              <h3 style={{ margin: '0 0 16px', fontSize: '18px', fontWeight: '700', color: 'var(--text-primary)' }}>
+                Ảnh ({photos.length})
+              </h3>
+              {photos.length === 0 ? (
+                <p style={{ color: 'var(--text-secondary)', textAlign: 'center', padding: '30px 0' }}>
+                  Chưa có ảnh nào.
+                </p>
+              ) : (
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: '8px' }}>
+                  {photos.map((photo) => (
+                    <div
+                      key={photo.id}
+                      style={{ aspectRatio: '1 / 1', borderRadius: '8px', overflow: 'hidden', backgroundColor: 'var(--bg-hover)', border: '1px solid var(--border-color)' }}
+                    >
+                      <AuthPhoto url={photo.media_url} alt="Ảnh đã đăng" />
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
           )}
 
           {activeTab === 'friends' && (
@@ -787,7 +1093,7 @@ export default function Profile() {
 
               {friends.length === 0 ? (
                 <p style={{ color: 'var(--text-secondary)', textAlign: 'center', padding: '30px 0' }}>
-                  Chưa có người bạn nào trong danh sách.
+                  Chưa có bạn bè nào.
                 </p>
               ) : (
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: '12px' }}>
@@ -857,21 +1163,25 @@ export default function Profile() {
         </main>
       </div>
 
-      {/* POPUP XEM DANH SÁCH BẠN CHUNG */}
       <MutualFriendsModal
         isOpen={isMutualModalOpen}
         targetUserId={targetUserId}
         onClose={() => setIsMutualModalOpen(false)}
       />
 
-      {/* POPUP XEM ĐỒ THỊ MẠNG LƯỚI BẠN BÈ */}
+      <FollowListModal
+        isOpen={Boolean(followListType)}
+        targetUserId={targetUserId}
+        type={followListType}
+        onClose={() => setFollowListType(null)}
+      />
+
       <SocialGraphModal
         isOpen={isGraphModalOpen}
         targetUserId={targetUserId}
         onClose={() => setIsGraphModalOpen(false)}
       />
 
-      {/* HỘP THOẠI POPUP THÔNG BÁO CHO PROFILE */}
       <NoticeModal
         isOpen={modal.isOpen}
         type={modal.type}

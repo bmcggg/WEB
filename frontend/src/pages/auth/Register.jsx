@@ -1,8 +1,9 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { fetchAPI } from "../../services/api";
 import NoticeModal from "../../components/NoticeModal";
 import FellaLogo from "../../components/FellaLogo";
+import PasswordField from "../../components/PasswordField";
 import styles from "./auth.module.css";
 
 export default function Register() {
@@ -13,15 +14,13 @@ export default function Register() {
     password: "",
   });
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirm, setShowConfirm] = useState(false);
   const [loading, setLoading] = useState(false);
   const [modal, setModal] = useState({
     isOpen: false,
     type: "info",
     title: "",
     message: "",
-    confirmText: "Đã hiểu",
+    confirmText: "Đóng",
     onConfirm: null,
   });
   const navigate = useNavigate();
@@ -37,8 +36,8 @@ export default function Register() {
         isOpen: true,
         type: "error",
         title: "Mật khẩu quá ngắn",
-        message: "Mật khẩu phải chứa ít nhất 6 ký tự để đảm bảo an toàn!",
-        confirmText: "Đã hiểu",
+        message: "Mật khẩu phải có ít nhất 6 ký tự.",
+        confirmText: "Đóng",
       });
       return;
     }
@@ -48,8 +47,8 @@ export default function Register() {
         isOpen: true,
         type: "error",
         title: "Mật khẩu không khớp",
-        message: "Mật khẩu xác nhận không trùng khớp với mật khẩu đã nhập!",
-        confirmText: "Đã hiểu",
+        message: "Mật khẩu xác nhận không trùng khớp.",
+        confirmText: "Đóng",
       });
       return;
     }
@@ -72,8 +71,8 @@ export default function Register() {
       setModal({
         isOpen: true,
         type: "success",
-        title: "Đăng ký thành công!",
-        message: res.message || "Mã OTP đã được gửi về email của bạn. Nhấn OK để kích hoạt tài khoản.",
+        title: "Đăng ký thành công",
+        message: res.message || "Mã OTP đã được gửi về email của bạn.",
         confirmText: "Kích hoạt tài khoản",
         onConfirm: () => navigate(`/verify-otp?email=${encodeURIComponent(values.email)}`),
       });
@@ -86,8 +85,8 @@ export default function Register() {
         isOpen: true,
         type: "error",
         title: "Đăng ký thất bại",
-        message: error.message || "Không thể hoàn tất đăng ký. Vui lòng kiểm tra lại thông tin!",
-        confirmText: "Đã hiểu",
+        message: error.message || "Đăng ký không thành công, vui lòng thử lại.",
+        confirmText: "Đóng",
       });
     } finally {
       setLoading(false);
@@ -97,7 +96,6 @@ export default function Register() {
   return (
     <main className={styles.authPage}>
       <div className={styles.splitLayout}>
-        {/* CỘT TRÁI: FORM ĐĂNG KÝ CARD ĐỘC LẬP */}
         <div className={styles.formCol}>
           <div className={styles.authCard}>
             <div className={styles.cardHeader}>
@@ -151,71 +149,25 @@ export default function Register() {
               </div>
 
               <div className={styles.fieldGroup}>
-                <div className={styles.inputWrapper}>
-                  <input
-                    id="register-password"
-                    type={showPassword ? "text" : "password"}
-                    className={styles.formInput}
-                    value={form.password}
-                    onChange={update("password")}
-                    placeholder="Mật khẩu mới (tối thiểu 6 ký tự)"
-                    required
-                    autoComplete="new-password"
-                  />
-                  <button
-                    type="button"
-                    className={styles.eyeIconBtn}
-                    onClick={() => setShowPassword((prev) => !prev)}
-                    title={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
-                    tabIndex={-1}
-                  >
-                    {showPassword ? (
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
-                        <line x1="1" y1="1" x2="23" y2="23" />
-                      </svg>
-                    ) : (
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-                        <circle cx="12" cy="12" r="3" />
-                      </svg>
-                    )}
-                  </button>
-                </div>
+                <PasswordField
+                  id="register-password"
+                  value={form.password}
+                  onChange={update("password")}
+                  placeholder="Mật khẩu mới (tối thiểu 6 ký tự)"
+                  autoComplete="new-password"
+                  minLength={6}
+                />
               </div>
 
               <div className={styles.fieldGroup}>
-                <div className={styles.inputWrapper}>
-                  <input
-                    id="register-confirm-password"
-                    type={showConfirm ? "text" : "password"}
-                    className={styles.formInput}
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    placeholder="Nhập lại mật khẩu"
-                    required
-                    autoComplete="new-password"
-                  />
-                  <button
-                    type="button"
-                    className={styles.eyeIconBtn}
-                    onClick={() => setShowConfirm((prev) => !prev)}
-                    title={showConfirm ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
-                    tabIndex={-1}
-                  >
-                    {showConfirm ? (
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
-                        <line x1="1" y1="1" x2="23" y2="23" />
-                      </svg>
-                    ) : (
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-                        <circle cx="12" cy="12" r="3" />
-                      </svg>
-                    )}
-                  </button>
-                </div>
+                <PasswordField
+                  id="register-confirm-password"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder="Nhập lại mật khẩu"
+                  autoComplete="new-password"
+                  minLength={6}
+                />
               </div>
 
               <button
@@ -238,7 +190,6 @@ export default function Register() {
           </div>
         </div>
 
-        {/* CỘT PHẢI: THƯƠNG HIỆU */}
         <div className={styles.brandCol}>
           <div className={styles.brandLogoWrapper}>
             <FellaLogo size={56} />

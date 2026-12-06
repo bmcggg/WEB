@@ -86,13 +86,82 @@
     color: var(--text-primary);
 }
 
-.actions {
+.actions,
+.headerActions {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px;
-    margin-top: 16px;
-    border-top: 1px solid var(--divider);
-    padding-top: 12px;
+    gap: 6px;
+}
+
+.headerActions {
+    flex-shrink: 0;
+    align-items: center;
+}
+
+.headerActions button {
+    background: var(--bg-hover);
+    color: var(--text-secondary);
+    border-radius: 6px;
+    padding: 5px 10px;
+    font-size: 12px;
+    font-weight: 600;
+    border: none;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+}
+
+.headerActions button:hover {
+    background: var(--border-color);
+    color: var(--text-primary);
+}
+
+.headerActions .danger {
+    color: #dc3545;
+}
+
+.fbActionBar {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: center;
+    gap: 4px;
+    margin-top: 12px;
+    padding: 4px 0;
+    border-top: 1px solid var(--divider, #e4e6eb);
+    border-bottom: 1px solid var(--divider, #e4e6eb);
+}
+
+.fbActionSlot {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+}
+
+.fbActionBtn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    width: 100%;
+    padding: 8px 10px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: #65676b;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+    white-space: nowrap;
+}
+
+.fbActionBtn:hover:not(:disabled) {
+    background-color: rgba(0, 0, 0, 0.05);
+}
+
+.fbActionBtn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
 }
 
 .actions button, .file button {

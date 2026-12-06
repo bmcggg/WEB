@@ -2,8 +2,15 @@ const authService = require('../services/authService');
 const jwt = require('jsonwebtoken');
 const { getJwtSecret } = require('../config/jwt');
 
+function clearAuthCookie(res) {
+    res.clearCookie('fella_token', {
+        httpOnly: true,
+        sameSite: 'lax',
+        secure: process.env.NODE_ENV === 'production'
+    });
+}
+
 class AuthController {
-    // POST /api/auth/register
     async register(req, res) {
         try {
             const result = await authService.register(req.body);
@@ -13,7 +20,6 @@ class AuthController {
         }
     }
 
-    // POST /api/auth/verify-otp
     async verifyOtp(req, res) {
         try {
             const result = await authService.verifyOtp(req.body);
@@ -23,34 +29,52 @@ class AuthController {
         }
     }
 
-    // POST /api/auth/resend-otp
-async resendOtp(req, res) {
-    console.log('[CONTROLLER] Nhận request resend-otp');
-
-    try {
-        const result = await authService.resendOtp(req.body.email);
-        res.json(result);
-    } catch (err) {
-        console.error('[CONTROLLER] Resend OTP thất bại:', err.message);
-        res.status(err.status || 500).json({
-            error: err.message
-        });
+    async resendOtp(req, res) {
+        try {
+            const result = await authService.resendOtp(req.body.email);
+            res.json(result);
+        } catch (err) {
+            res.status(err.status || 500).json({ error: err.message });
+        }
     }
-}
 
-    // POST /api/auth/login
+    async forgotPassword(req, res) {
+        try {
+            const result = await authService.forgotPassword(req.body.email);
+            res.json(result);
+        } catch (err) {
+            res.status(err.status || 500).json({ error: err.message });
+        }
+    }
+
+    async verifyResetOtp(req, res) {
+        try {
+            const result = await authService.verifyResetOtp(req.body);
+            res.json(result);
+        } catch (err) {
+            res.status(err.status || 500).json({ error: err.message });
+        }
+    }
+
+    async resetPassword(req, res) {
+        try {
+            const result = await authService.resetPassword(req.body);
+            clearAuthCookie(res);
+            res.json(result);
+        } catch (err) {
+            res.status(err.status || 500).json({ error: err.message });
+        }
+    }
+
     async login(req, res) {
         try {
             const result = await authService.login(req.body);
-
-            // Thiết lập HttpOnly Cookie an toàn tuyệt đối, chống XSS
             res.cookie('fella_token', result.token, {
                 httpOnly: true,
                 sameSite: 'lax',
                 secure: process.env.NODE_ENV === 'production',
-                maxAge: 7 * 24 * 60 * 60 * 1000 // 7 ngày
+                maxAge: 7 * 24 * 60 * 60 * 1000
             });
-
             res.json(result);
         } catch (err) {
             res.status(err.status || 500).json({
@@ -61,17 +85,11 @@ async resendOtp(req, res) {
         }
     }
 
-    // POST /api/auth/logout
     async logout(req, res) {
-        res.clearCookie('fella_token', {
-            httpOnly: true,
-            sameSite: 'lax',
-            secure: process.env.NODE_ENV === 'production'
-        });
-        res.json({ message: 'Đăng xuất thành công!' });
+        clearAuthCookie(res);
+        res.json({ message: 'Đăng xuất thành công.' });
     }
 
-    // GET /api/auth/profile/:id
     async getProfile(req, res) {
         try {
             let viewerId = null;
@@ -81,7 +99,7 @@ async resendOtp(req, res) {
                     const decoded = jwt.verify(token, getJwtSecret(), { algorithms: ['HS256'] });
                     viewerId = decoded.id;
                 } catch {
-                    // Token không hợp lệ thì xem như khách
+                    // guest view
                 }
             }
             const user = await authService.getProfile(req.params.id, viewerId);
@@ -91,7 +109,6 @@ async resendOtp(req, res) {
         }
     }
 
-    // PUT /api/auth/profile
     async updateProfile(req, res) {
         try {
             const result = await authService.updateProfile(req.user.id, req.body);
@@ -101,7 +118,6 @@ async resendOtp(req, res) {
         }
     }
 
-    // POST /api/auth/update-avatar
     async updateAvatar(req, res) {
         try {
             const result = await authService.updateAvatar(req.user.id, req.file);
@@ -111,7 +127,6 @@ async resendOtp(req, res) {
         }
     }
 
-    // POST /api/auth/update-cover
     async updateCover(req, res) {
         try {
             const result = await authService.updateCover(req.user.id, req.file);
@@ -121,31 +136,20 @@ async resendOtp(req, res) {
         }
     }
 
-    // POST /api/auth/change-password
     async changePassword(req, res) {
         try {
             const result = await authService.changePassword(req.user.id, req.body);
-            // Xóa cookie token để yêu cầu đăng nhập lại an toàn
-            res.clearCookie('fella_token', {
-                httpOnly: true,
-                sameSite: 'lax',
-                secure: process.env.NODE_ENV === 'production'
-            });
+            clearAuthCookie(res);
             res.json(result);
         } catch (err) {
             res.status(err.status || 500).json({ error: err.message });
         }
     }
 
-    // DELETE /api/auth/account (Soft Delete)
     async deleteAccount(req, res) {
         try {
             const result = await authService.softDeleteAccount(req.user.id);
-            res.clearCookie('fella_token', {
-                httpOnly: true,
-                sameSite: 'lax',
-                secure: process.env.NODE_ENV === 'production'
-            });
+            clearAuthCookie(res);
             res.json(result);
         } catch (err) {
             res.status(err.status || 500).json({ error: err.message });

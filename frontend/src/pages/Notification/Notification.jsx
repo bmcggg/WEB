@@ -32,6 +32,14 @@ function getNotificationText(notification) {
       return `${name} đã bình luận về bài viết của bạn.`;
     case "FOLLOWED":
       return `${name} đã bắt đầu theo dõi bạn.`;
+    case "FRIEND_REQUEST":
+      return `${name} đã gửi cho bạn lời mời kết bạn.`;
+    case "FRIEND_ACCEPTED":
+      return `${name} đã chấp nhận lời mời kết bạn của bạn.`;
+    case "POSTED":
+      return `${name} đã đăng một bài viết mới.`;
+    case "SHARED":
+      return `${name} đã chia sẻ bài viết của bạn.`;
     case "MESSAGED":
       return `${name} đã gửi cho bạn một tin nhắn.`;
     default:
@@ -43,8 +51,12 @@ function getNotificationLink(notification) {
   switch (notification.type) {
     case "REACTED":
     case "COMMENTED":
+    case "POSTED":
+    case "SHARED":
       return notification.post_id ? `/feed` : null;
     case "FOLLOWED":
+    case "FRIEND_REQUEST":
+    case "FRIEND_ACCEPTED":
       return notification.sender_id ? `/profile?id=${notification.sender_id}` : null;
     case "MESSAGED":
       return "/chat";

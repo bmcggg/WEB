@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { fetchAPI } from "../services/api";
 import styles from "./NoticeModal.module.css";
 
@@ -17,22 +17,22 @@ export default function ChangePasswordModal({ isOpen, onClose, onSuccess }) {
     setErrorMsg("");
 
     if (!oldPassword || !newPassword || !confirmPassword) {
-      setErrorMsg("Vui lòng điền đầy đủ các trường thông tin!");
+      setErrorMsg("Vui lòng điền đầy đủ thông tin.");
       return;
     }
 
     if (newPassword.length < 6) {
-      setErrorMsg("Mật khẩu mới phải có ít nhất 6 ký tự!");
+      setErrorMsg("Mật khẩu mới phải có ít nhất 6 ký tự.");
       return;
     }
 
     if (newPassword !== confirmPassword) {
-      setErrorMsg("Mật khẩu xác nhận không khớp với mật khẩu mới!");
+      setErrorMsg("Mật khẩu xác nhận không khớp.");
       return;
     }
 
     if (oldPassword === newPassword) {
-      setErrorMsg("Mật khẩu mới không được trùng với mật khẩu hiện tại!");
+      setErrorMsg("Mật khẩu mới không được trùng với mật khẩu hiện tại.");
       return;
     }
 
@@ -52,7 +52,7 @@ export default function ChangePasswordModal({ isOpen, onClose, onSuccess }) {
         onClose();
       }
     } catch (err) {
-      setErrorMsg(err.message || "Không thể đổi mật khẩu. Vui lòng thử lại!");
+      setErrorMsg(err.message || "Không thể đổi mật khẩu, vui lòng thử lại.");
     } finally {
       setLoading(false);
     }
@@ -67,7 +67,7 @@ export default function ChangePasswordModal({ isOpen, onClose, onSuccess }) {
       >
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" }}>
           <h3 style={{ margin: 0, fontSize: "20px", fontWeight: "700", color: "var(--text-primary)" }}>
-            🔑 Đổi mật khẩu
+            Đổi mật khẩu
           </h3>
           <button
             type="button"
