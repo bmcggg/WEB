@@ -18,15 +18,19 @@
   margin: 0 auto;
   border-bottom-left-radius: 8px;
   border-bottom-right-radius: 8px;
-  background: linear-gradient(135deg, #1c1e21 0%, #2b3a4a 50%, #151f28 100%);
+  background-color: #1c1e21;
+  background-image: linear-gradient(135deg, #1c1e21 0%, #2b3a4a 50%, #151f28 100%);
   background-size: cover;
   background-position: center;
+  background-repeat: no-repeat;
   position: relative;
+  z-index: 1;
   overflow: hidden;
 }
 
 .btnChangeCover {
   position: absolute;
+  z-index: 5;
   bottom: 16px;
   right: 16px;
   background-color: rgba(255, 255, 255, 0.85);
@@ -58,6 +62,7 @@
 
 .avatarOverlapWrapper {
   position: relative;
+  z-index: 3;
   width: 168px;
   height: 168px;
   margin-top: -84px;

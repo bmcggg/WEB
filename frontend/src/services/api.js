@@ -19,10 +19,11 @@ export function assetUrl(value) {
 }
 
 export class ApiError extends Error {
-  constructor(message, { status, cause } = {}) {
+  constructor(message, { status, data, cause } = {}) {
     super(message, { cause });
     this.name = 'ApiError';
     this.status = status;
+    this.data = data;
   }
 }
 
@@ -60,7 +61,7 @@ http.interceptors.response.use(
       window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
     }
     const message = (data && typeof data === 'object' && data.error) || `Yêu cầu thất bại (${status}).`;
-    return Promise.reject(new ApiError(message, { status, cause: error }));
+    return Promise.reject(new ApiError(message, { status, data, cause: error }));
   }
 );
 

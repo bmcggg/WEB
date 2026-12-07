@@ -62,7 +62,7 @@ export default function WidgetFriendSuggestions({ onNotice }) {
           Gợi ý kết bạn
         </h4>
         <span style={{ fontSize: "12px", color: "var(--primary)", fontWeight: "600" }}>
-          Thuật toán Graph
+          Có thể bạn quen
         </span>
       </div>
 

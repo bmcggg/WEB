@@ -16,6 +16,9 @@ async function ensureUserColumns(pool) {
     const columns = {
         is_verified: 'BIT NOT NULL DEFAULT 0',
         cover: 'NVARCHAR(MAX) NULL',
+        birth_date: 'DATE NULL',
+        hometown: 'NVARCHAR(150) NULL',
+        workplace: 'NVARCHAR(150) NULL',
         deleted_at: 'DATETIME2 NULL'
     };
 
@@ -35,6 +38,47 @@ async function ensureUserColumns(pool) {
                 ADD ${name} ${definition}
             `);
         }
+    }
+}
+
+async function ensureStoriesColumns(pool) {
+    if (!(await tableExists(pool, 'stories'))) return;
+
+    const result = await pool.request()
+        .input('name', sql.NVarChar, 'media_type')
+        .query(`
+            SELECT COUNT(*) AS total
+            FROM sys.columns
+            WHERE object_id = OBJECT_ID('dbo.stories')
+              AND name = @name
+        `);
+
+    if (!result.recordset[0].total) {
+        await pool.request().query(`
+            ALTER TABLE dbo.stories
+            ADD media_type NVARCHAR(20) NOT NULL
+                CONSTRAINT DF_stories_media_type DEFAULT 'IMAGE'
+        `);
+    }
+}
+
+async function ensurePostColumns(pool) {
+    if (!(await tableExists(pool, 'posts'))) return;
+
+    const result = await pool.request()
+        .input('name', sql.NVarChar, 'shared_from_id')
+        .query(`
+            SELECT COUNT(*) AS total
+            FROM sys.columns
+            WHERE object_id = OBJECT_ID('dbo.posts')
+              AND name = @name
+        `);
+
+    if (!result.recordset[0].total) {
+        await pool.request().query(`
+            ALTER TABLE dbo.posts
+            ADD shared_from_id INT NULL
+        `);
     }
 }
 
@@ -122,6 +166,8 @@ async function initDatabase() {
         masterPool = null;
 
         appPool = await new sql.ConnectionPool(config).connect();
+        await ensureStoriesColumns(appPool);
+        await ensurePostColumns(appPool);
         await executeSchema(appPool);
 
         if (await tableExists(appPool, 'users')) {

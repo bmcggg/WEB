@@ -1,4 +1,3 @@
-import React from "react";
 import { Link, useLocation } from "react-router-dom";
 import styles from "./leftSidebar.module.css";
 import { assetUrl, readUser } from "../services/api";
@@ -34,10 +33,13 @@ export default function LeftSidebar() {
         </Link>
 
         {/* BẠN BÈ */}
-        <div className={styles.navItem} role="button" tabIndex={0}>
+        <Link
+          to="/friends"
+          className={`${styles.navItem} ${location.pathname === "/friends" ? styles.navItemActive : ""}`}
+        >
           <div className={styles.iconWrapper}>👥</div>
           <span className={styles.navLabel}>Bạn bè</span>
-        </div>
+        </Link>
 
         {/* ĐÃ LƯU */}
         <Link
@@ -46,6 +48,33 @@ export default function LeftSidebar() {
         >
           <div className={styles.iconWrapper}>🔖</div>
           <span className={styles.navLabel}>Đã lưu</span>
+        </Link>
+
+        {/* TIN NHẮN */}
+        <Link
+          to="/chat"
+          className={`${styles.navItem} ${location.pathname === "/chat" ? styles.navItemActive : ""}`}
+        >
+          <div className={styles.iconWrapper}>💬</div>
+          <span className={styles.navLabel}>Tin nhắn</span>
+        </Link>
+
+        {/* THÔNG BÁO */}
+        <Link
+          to="/notifications"
+          className={`${styles.navItem} ${location.pathname === "/notifications" ? styles.navItemActive : ""}`}
+        >
+          <div className={styles.iconWrapper}>🔔</div>
+          <span className={styles.navLabel}>Thông báo</span>
+        </Link>
+
+        {/* TÌM KIẾM */}
+        <Link
+          to="/search"
+          className={`${styles.navItem} ${location.pathname === "/search" ? styles.navItemActive : ""}`}
+        >
+          <div className={styles.iconWrapper}>🔍</div>
+          <span className={styles.navLabel}>Tìm kiếm</span>
         </Link>
 
         {/* NHÓM */}

@@ -1,5 +1,7 @@
 const { sql } = require('../config/database');
 const { HttpError } = require('../utils/postValidation');
+const notificationService = require('./notificationService');
+const socialService = require('./socialService');
 
 const visible = "(p.privacy = 'PUBLIC' OR p.user_id = @viewer)";
 const columns = `p.id, p.user_id, p.content, p.privacy, p.shared_from_id, p.created_at, p.updated_at,
@@ -113,7 +115,7 @@ class PostService {
     }
 
     async sharePost(postId, viewer, caption) {
-        return transaction(async (unit) => {
+        const created = await transaction(async (unit) => {
             const original = await lockPost(unit, postId);
             if (original.privacy !== 'PUBLIC' || original.shared_from_id) {
                 throw new HttpError(404, 'Bai viet khong the chia se.');
@@ -124,12 +126,26 @@ class PostService {
                     INSERT INTO posts (user_id, content, privacy, shared_from_id)
                     OUTPUT INSERTED.id VALUES (@viewer, @caption, 'PUBLIC', @original);
                 `);
-            return this.getPost(result.recordset[0].id, viewer, unit);
+            const post = await this.getPost(result.recordset[0].id, viewer, unit);
+            return { post, originalOwnerId: original.user_id };
         });
+
+        try {
+            await notificationService.addNotification({
+                type: 'SHARED',
+                senderId: viewer,
+                receiverId: created.originalOwnerId,
+                postId: created.post.id
+            });
+        } catch (err) {
+            console.error('[Notification] Share post error:', err.message);
+        }
+
+        return created.post;
     }
 
     async createPost(viewer, input, media) {
-        return transaction(async (unit) => {
+        const post = await transaction(async (unit) => {
             const result = await new sql.Request(unit)
                 .input('user', sql.Int, viewer).input('content', sql.NVarChar(sql.MAX), input.content)
                 .input('privacy', sql.NVarChar(20), input.privacy).query(`
@@ -145,6 +161,26 @@ class PostService {
             }
             return this.getPost(postId, viewer, unit);
         });
+
+        if (input.privacy !== 'PRIVATE') {
+            try {
+                const followers = await socialService.getFollowers(viewer);
+                await Promise.all(
+                    followers.map((follower) =>
+                        notificationService.addNotification({
+                            type: 'POSTED',
+                            senderId: viewer,
+                            receiverId: follower.id,
+                            postId: post.id
+                        }).catch(() => {})
+                    )
+                );
+            } catch (err) {
+                console.error('[Notification] Create post error:', err.message);
+            }
+        }
+
+        return post;
     }
 
     async updatePost(postId, viewer, input) {

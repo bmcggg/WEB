@@ -1,7 +1,7 @@
 const { sql } = require('../config/database');
 const { HttpError } = require('../utils/postValidation');
 
-const TYPES = ['REACTED', 'COMMENTED', 'FOLLOWED', 'MESSAGED'];
+const TYPES = ['REACTED', 'COMMENTED', 'FOLLOWED', 'MESSAGED', 'FRIEND_REQUEST', 'FRIEND_ACCEPTED', 'POSTED', 'SHARED'];
 
 function fail(status, message) {
     const error = new HttpError(status, message);

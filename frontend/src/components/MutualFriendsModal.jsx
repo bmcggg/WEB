@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { fetchAPI, assetUrl } from "../services/api";
 import styles from "./NoticeModal.module.css";
@@ -10,19 +10,28 @@ export default function MutualFriendsModal({ isOpen, targetUserId, onClose }) {
 
   useEffect(() => {
     if (!isOpen || !targetUserId) return;
-    setLoading(true);
-    setError(null);
+    let active = true;
 
-    fetchAPI(`/social/friends/mutual/${targetUserId}`)
+    Promise.resolve()
+      .then(() => {
+        if (!active) return null;
+        setLoading(true);
+        setError(null);
+        return fetchAPI(`/social/friends/mutual/${encodeURIComponent(targetUserId)}`);
+      })
       .then((res) => {
-        setMutuals(res.data || []);
+        if (active && res) setMutuals(res.data || []);
       })
       .catch((err) => {
-        setError(err.message || "Không thể tải danh sách bạn chung.");
+        if (active) setError(err.message || "Không thể tải danh sách bạn chung.");
       })
       .finally(() => {
-        setLoading(false);
+        if (active) setLoading(false);
       });
+
+    return () => {
+      active = false;
+    };
   }, [isOpen, targetUserId]);
 
   if (!isOpen) return null;

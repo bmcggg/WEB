@@ -145,14 +145,15 @@ async function toggleReaction({ userId, targetType, targetId, type}) {
     const existingResult = await pool.request()
         .input('targetId', sql.Int, targetId)
         .input('userId', sql.Int, userId)
-        .query(` SELECT TOP 1 reaction_id, type FROM reactions  WHERE ${target.idColumn} = @targetId AND user_id = @userId`);
+        .query(`SELECT TOP 1 type FROM reactions WHERE ${target.idColumn} = @targetId AND user_id = @userId`);
 
     const existing = existingResult.recordset[0];
 
     if (existing && existing.type === type) {
         await pool.request()
-            .input('reactionId', sql.Int, existing.reaction_id)
-            .query(` DELETE FROM reactions WHERE reaction_id = @reactionId`);
+            .input('targetId', sql.Int, targetId)
+            .input('userId', sql.Int, userId)
+            .query(`DELETE FROM reactions WHERE ${target.idColumn} = @targetId AND user_id = @userId`);
 
         await notificationService.removeNotification({
             type: 'REACTED',
@@ -167,9 +168,10 @@ async function toggleReaction({ userId, targetType, targetId, type}) {
     // Đã reaction trước đó => đổi loại
     if (existing) {
         await pool.request()
-            .input('reactionId', sql.Int, existing.reaction_id)
+            .input('targetId', sql.Int, targetId)
+            .input('userId', sql.Int, userId)
             .input('type', sql.NVarChar(20), type)
-            .query(` UPDATE reactions SET type = @type, created_at = GETDATE() WHERE reaction_id = @reactionId`);
+            .query(`UPDATE reactions SET type = @type, created_at = GETDATE() WHERE ${target.idColumn} = @targetId AND user_id = @userId`);
 
         await notificationService.addNotification({
             type: 'REACTED',

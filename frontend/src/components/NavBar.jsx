@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import styles from "./navbar.module.css";
 import { assetUrl, readUser, logoutAPI, fetchAPI } from "../services/api";
@@ -130,12 +130,23 @@ export default function Navbar() {
             </Link>
           </div>
 
-          <div className={`${styles.searchWrapper} ${isSearchFocused ? styles.searchWrapperActive : ""}`}>
+          <form
+            className={`${styles.searchWrapper} ${isSearchFocused ? styles.searchWrapperActive : ""}`}
+            role="search"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const trimmed = searchQuery.trim();
+              if (!trimmed) return;
+              setIsSearchFocused(false);
+              navigate(`/search?${new URLSearchParams({ q: trimmed })}`);
+            }}
+          >
             <span className={styles.searchIcon}>🔍</span>
             <input
-              type="text"
+              type="search"
               className={styles.searchInput}
               placeholder="Tìm kiếm trên Fella"
+              maxLength={100}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               onFocus={() => setIsSearchFocused(true)}
@@ -143,7 +154,7 @@ export default function Navbar() {
                 if (e.key === "Escape") setIsSearchFocused(false);
               }}
             />
-          </div>
+          </form>
         </div>
 
         {/* LỚP PHỦ MỜ MÀN HÌNH KHI BẤM VÀO THANH TÌM KIẾM */}
@@ -154,8 +165,24 @@ export default function Navbar() {
           />
         )}
 
-        {/* KHỐI PHẢI: NÚT DARK MODE + AVATAR DROPDOWN */}
+        {/* KHỐI PHẢI: TIN NHẮN, THÔNG BÁO, ĐÃ LƯU, DARK MODE + AVATAR DROPDOWN */}
         <div className={styles.navRight}>
+          <Link to="/feed" className={styles.iconBtn} title="Bảng tin" aria-label="Bảng tin">
+            🏠
+          </Link>
+          <Link to="/friends" className={styles.iconBtn} title="Bạn bè & Gợi ý" aria-label="Bạn bè">
+            👥
+          </Link>
+          <Link to="/chat" className={styles.iconBtn} title="Tin nhắn" aria-label="Tin nhắn">
+            💬
+          </Link>
+          <Link to="/notifications" className={styles.iconBtn} title="Thông báo" aria-label="Thông báo">
+            🔔
+          </Link>
+          <Link to="/saved" className={styles.iconBtn} title="Đã lưu" aria-label="Đã lưu">
+            🔖
+          </Link>
+
           {/* Nút bật/tắt nhanh Dark mode */}
           <button
             type="button"
