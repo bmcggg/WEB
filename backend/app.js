@@ -22,7 +22,12 @@ function createApp() {
 
     // Tích hợp Helmet với cấu hình CORP cho phép load ảnh static qua origin khác
     app.use(helmet({
-        crossOriginResourcePolicy: { policy: "cross-origin" }
+    crossOriginResourcePolicy: { policy: "cross-origin" },
+    contentSecurityPolicy: {
+        directives: {
+            imgSrc: ["'self'", "data:", "blob:"]
+        }
+    }
     }));
 
     app.use(cors({
