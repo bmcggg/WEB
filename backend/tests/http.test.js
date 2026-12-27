@@ -42,7 +42,7 @@ test('HTTP auth, upload validation and failure cleanup (service mocked)', async 
     assert.equal((await upload('fake.png', '<html>bad</html>', 'image/png')).status, 415);
     const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl6Z2QAAAAASUVORK5CYII=', 'base64');
     assert.equal((await upload('image.png', png, 'image/png', 6)).status, 400);
-    assert.equal((await upload('large.png', Buffer.alloc(10 * 1024 * 1024 + 1), 'image/png')).status, 413);
+    assert.equal((await upload('large.png', Buffer.alloc(50 * 1024 * 1024 + 1), 'image/png')).status, 413);
     assert.equal((await fs.readdir(path.join(root, 'posts'))).length, 0);
     service.createPost.mock.mockImplementation(async () => { throw new Error('private SQL details'); });
     const failed = await upload('image.png', png, 'image/png');

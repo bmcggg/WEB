@@ -213,7 +213,7 @@ class PostService {
 
             `);
             return result.recordset.map((item) => item.media_url);
-        });async
+        });
     }
 
     async savePost(postId, viewer) {
