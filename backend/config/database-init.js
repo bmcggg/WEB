@@ -1,5 +1,6 @@
 
 const sql = require('mssql');
+const bcrypt = require('bcrypt');
 const fs = require('node:fs');
 const path = require('node:path');
 const { config } = require('./database');
@@ -134,6 +135,25 @@ async function verifyRequiredTables(pool) {
     ];
 }
 
+// Tạo tài khoản admin khi có ADMIN_PASSWORD trong .env (bỏ qua nếu đã tồn tại)
+async function ensureAdminAccount(pool) {
+    const password = process.env.ADMIN_PASSWORD;
+    if (!password) return;
+
+    const hashedPassword = await bcrypt.hash(password, 10);
+
+    await pool.request()
+        .input('password', sql.NVarChar, hashedPassword)
+        .query(`
+            IF NOT EXISTS (
+                SELECT 1 FROM dbo.users
+                WHERE username = 'admin' OR email = 'admin@fella.local'
+            )
+            INSERT INTO dbo.users (username, email, password, full_name, role, is_verified)
+            VALUES ('admin', 'admin@fella.local', @password, N'Quản trị viên', 'ADMIN', 1)
+        `);
+}
+
 async function initDatabase() {
     let masterPool;
     let appPool;
@@ -172,6 +192,7 @@ async function initDatabase() {
 
         if (await tableExists(appPool, 'users')) {
             await ensureUserColumns(appPool);
+            await ensureAdminAccount(appPool);
         }
 
         await checkGraphTables(appPool);
