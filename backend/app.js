@@ -15,6 +15,7 @@ const storyRoutes = require('./routes/stories');
 const conversationRoutes = require('./routes/conversations');
 const searchRoutes = require('./routes/search');
 const notificationRoutes = require('./routes/notifications');
+const adminRoutes = require('./routes/admin');
 
 function createApp() {
     const app = express();
@@ -47,6 +48,7 @@ function createApp() {
     app.use('/api/conversations', conversationRoutes);
     app.use('/api/search', searchRoutes);
     app.use('/api/notifications', notificationRoutes);
+    app.use('/api/admin', adminRoutes);
     app.use('/api', (req, res) => res.status(404).json({ error: 'Khong tim thay API.' }));
 
     app.use('/uploads', express.static(path.join(__dirname, 'public/uploads'), { dotfiles: 'deny' }));

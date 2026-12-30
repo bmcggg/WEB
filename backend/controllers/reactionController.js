@@ -1,14 +1,22 @@
+
 const reactionService = require('../services/reactionService');
 
 function validateId(value, fieldName) {
     const id = Number(value);
 
-    if (value === undefined || value === null || value === '' ||!Number.isSafeInteger(id) ||
-        id <= 0 ||id > 2147483647) {
+    if (
+        value === undefined ||
+        value === null ||
+        value === '' ||
+        !Number.isSafeInteger(id) ||
+        id <= 0 ||
+        id > 2147483647
+    ) {
         const error = new Error(`${fieldName} không hợp lệ.`);
         error.statusCode = 400;
         throw error;
     }
+
     return id;
 }
 
@@ -16,11 +24,10 @@ function handleError(res, error, defaultMessage) {
     console.error('LỖI REACTION:', error);
 
     return res.status(error.statusCode || 500).json({
-        success: false, message: error.statusCode ? error.message : defaultMessage
+        success: false,
+        message: error.statusCode ? error.message : defaultMessage,
     });
 }
-
-
 
 async function getReactions(req, res) {
     try {
@@ -31,7 +38,6 @@ async function getReactions(req, res) {
             'ID đối tượng'
         );
 
-        // Lấy ID người dùng từ tài khoản đã xác thực
         const userId = validateId(
             req.user?.id,
             'User ID'
@@ -45,9 +51,8 @@ async function getReactions(req, res) {
 
         return res.json({
             success: true,
-            data
+            data,
         });
-
     } catch (error) {
         return handleError(
             res,
@@ -57,19 +62,38 @@ async function getReactions(req, res) {
     }
 }
 
-
 async function getReactionUsers(req, res) {
     try {
         const { targetType } = req.params;
-        const targetId = validateId( req.params.targetId, 'ID đối tượng');
-        const data = await reactionService.getReactionUsers( targetType, targetId);
 
-        return res.json({success: true, data});
+        const targetId = validateId(
+            req.params.targetId,
+            'ID đối tượng'
+        );
+
+        const userId = validateId(
+            req.user?.id,
+            'User ID'
+        );
+
+        const data = await reactionService.getReactionUsers(
+            targetType,
+            targetId,
+            userId
+        );
+
+        return res.json({
+            success: true,
+            data,
+        });
     } catch (error) {
-        return handleError( res, error, 'Không thể lấy danh sách người reaction.');
+        return handleError(
+            res,
+            error,
+            'Không thể lấy danh sách người reaction.'
+        );
     }
 }
-
 
 async function toggleReaction(req, res) {
     try {
@@ -78,25 +102,25 @@ async function toggleReaction(req, res) {
             comment_id,
             story_id,
             message_id,
-            type
+            type,
         } = req.body;
 
-        // Xác định đối tượng cần reaction
         const targets = [
             { type: 'post', value: post_id },
             { type: 'comment', value: comment_id },
             { type: 'story', value: story_id },
-            { type: 'message', value: message_id }
-        ].filter(item => item.value !== undefined && item.value !== null);
+            { type: 'message', value: message_id },
+        ].filter(
+            (item) => item.value !== undefined && item.value !== null
+        );
 
         if (targets.length !== 1) {
             return res.status(400).json({
                 success: false,
-                message: 'Chỉ được cung cấp một đối tượng reaction.'
+                message: 'Chỉ được cung cấp một đối tượng reaction.',
             });
         }
 
-        // Lấy user ID từ tài khoản đã xác thực
         const userId = validateId(req.user?.id, 'User ID');
 
         const targetId = validateId(
@@ -110,7 +134,7 @@ async function toggleReaction(req, res) {
         if (!reactionService.VALID_TYPES.includes(reactionType)) {
             return res.status(400).json({
                 success: false,
-                message: 'Loại reaction không hợp lệ.'
+                message: 'Loại reaction không hợp lệ.',
             });
         }
 
@@ -118,17 +142,16 @@ async function toggleReaction(req, res) {
             userId,
             targetType,
             targetId,
-            type: reactionType
+            type: reactionType,
         });
 
         return res.json({
             success: true,
             message: data.message,
             data: {
-                userReaction: data.userReaction
-            }
+                userReaction: data.userReaction,
+            },
         });
-
     } catch (error) {
         return handleError(
             res,
@@ -141,5 +164,5 @@ async function toggleReaction(req, res) {
 module.exports = {
     getReactions,
     getReactionUsers,
-    toggleReaction
+    toggleReaction,
 };

@@ -1,8 +1,10 @@
+
 import useVideoCall from './useVideoCall';
 import VideoCallDialog from './VideoCallDialog';
 import videoStyles from './videoCall.module.css';
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Navbar from "../../components/NavBar";
+import Reaction from "../../components/Reaction/Reaction";
 import { assetUrl, readUser } from "../../services/api";
 import {
   createConversation,
@@ -16,19 +18,31 @@ import styles from "./chat.module.css";
 
 function formatListTime(isoString) {
   if (!isoString) return "";
+
   const date = new Date(isoString);
   if (Number.isNaN(date.getTime())) return "";
+
   const now = new Date();
+
   if (date.toDateString() === now.toDateString()) {
-    return date.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
+    return date.toLocaleTimeString("vi-VN", {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
   }
-  return date.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit" });
+
+  return date.toLocaleDateString("vi-VN", {
+    day: "2-digit",
+    month: "2-digit",
+  });
 }
 
 function formatMessageTime(isoString) {
   if (!isoString) return "";
+
   const date = new Date(isoString);
   if (Number.isNaN(date.getTime())) return "";
+
   return date.toLocaleString("vi-VN", {
     hour: "2-digit",
     minute: "2-digit",
@@ -40,13 +54,23 @@ function formatMessageTime(isoString) {
 function getConversationDisplay(conversation, currentUserId) {
   if (conversation.type === "GROUP") {
     const name = conversation.name || "Nhóm chat";
-    return { name, avatar: null, initials: name.charAt(0).toUpperCase() };
+
+    return {
+      name,
+      avatar: null,
+      initials: name.charAt(0).toUpperCase(),
+    };
   }
+
   const otherMember =
-    (conversation.members || []).find((m) => m.user_id !== currentUserId) ||
+    (conversation.members || []).find(
+      (member) => member.user_id !== currentUserId
+    ) ||
     (conversation.members || [])[0];
+
   const user = otherMember?.user || {};
   const name = user.full_name || user.username || "Người dùng";
+
   return {
     name,
     avatar: user.avatar || null,
@@ -56,7 +80,8 @@ function getConversationDisplay(conversation, currentUserId) {
 
 export default function Chat() {
   const currentUser = readUser() || {};
-  const currentUserId = currentUser.id != null ? Number(currentUser.id) : null;
+  const currentUserId =
+    currentUser.id != null ? Number(currentUser.id) : null;
 
   const [conversations, setConversations] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
@@ -72,14 +97,19 @@ export default function Chat() {
   const [users, setUsers] = useState([]);
   const [searchingUsers, setSearchingUsers] = useState(false);
   const [startingUserId, setStartingUserId] = useState(null);
+
   const videoCall = useVideoCall();
   const messagesEndRef = useRef(null);
 
   const applyConversations = useCallback((list) => {
     setConversations(list);
+
     setSelectedId((prev) =>
-      prev != null && list.some((item) => item.id === prev) ? prev : (list[0]?.id ?? null)
+      prev != null && list.some((item) => item.id === prev)
+        ? prev
+        : list[0]?.id ?? null
     );
+
     setError("");
   }, []);
 
@@ -91,7 +121,11 @@ export default function Chat() {
         if (active) applyConversations(list);
       })
       .catch((err) => {
-        if (active) setError(err.message || "Không thể tải danh sách cuộc trò chuyện.");
+        if (active) {
+          setError(
+            err.message || "Không thể tải danh sách cuộc trò chuyện."
+          );
+        }
       })
       .finally(() => {
         if (active) setLoadingConversations(false);
@@ -104,11 +138,13 @@ export default function Chat() {
 
   useEffect(() => {
     if (selectedId == null) return undefined;
+
     let active = true;
 
     getMessages(selectedId)
       .then((msgs) => {
         if (!active) return;
+
         setMessagesByConversation((prev) => ({
           ...prev,
           [selectedId]: Array.isArray(msgs) ? msgs : [],
@@ -116,7 +152,12 @@ export default function Chat() {
       })
       .catch((err) => {
         if (!active) return;
-        setMessagesByConversation((prev) => ({ ...prev, [selectedId]: [] }));
+
+        setMessagesByConversation((prev) => ({
+          ...prev,
+          [selectedId]: [],
+        }));
+
         setError(err.message || "Không thể tải tin nhắn.");
       });
 
@@ -129,14 +170,18 @@ export default function Chat() {
     if (!newChatOpen || !userQuery.trim()) return undefined;
 
     let active = true;
+
     const timer = setTimeout(() => {
       if (active) setSearchingUsers(true);
+
       searchUsers(userQuery.trim())
         .then((result) => {
           if (active) setUsers(result);
         })
         .catch((err) => {
-          if (active) setError(err.message || "Không thể tìm kiếm người dùng.");
+          if (active) {
+            setError(err.message || "Không thể tìm kiếm người dùng.");
+          }
         })
         .finally(() => {
           if (active) setSearchingUsers(false);
@@ -154,19 +199,35 @@ export default function Chat() {
     [conversations, selectedId]
   );
 
-  const selectedMessages = selectedId == null ? [] : messagesByConversation[selectedId] || [];
+  const selectedMessages =
+    selectedId == null
+      ? []
+      : messagesByConversation[selectedId] || [];
+
   const loadingMessages =
-    selectedId != null && !Object.prototype.hasOwnProperty.call(messagesByConversation, selectedId);
+    selectedId != null &&
+    !Object.prototype.hasOwnProperty.call(
+      messagesByConversation,
+      selectedId
+    );
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    messagesEndRef.current?.scrollIntoView({
+      behavior: "smooth",
+    });
   }, [selectedId, selectedMessages.length]);
 
   const filteredConversations = useMemo(() => {
     const q = query.trim().toLowerCase();
+
     if (!q) return conversations;
-    return conversations.filter((c) => {
-      const display = getConversationDisplay(c, currentUserId);
+
+    return conversations.filter((conversation) => {
+      const display = getConversationDisplay(
+        conversation,
+        currentUserId
+      );
+
       return display.name.toLowerCase().includes(q);
     });
   }, [conversations, query, currentUserId]);
@@ -175,31 +236,48 @@ export default function Chat() {
     setSelectedId(id);
     setMobileChatOpen(true);
     setNewChatOpen(false);
+
     setConversations((prev) =>
-      prev.map((c) => (c.id === id ? { ...c, unread_count: 0 } : c))
+      prev.map((conversation) =>
+        conversation.id === id
+          ? { ...conversation, unread_count: 0 }
+          : conversation
+      )
     );
+
     markConversationRead(id).catch(() => {});
   };
 
   const handleSend = async () => {
     const text = draft.trim();
+
     if (!text || selectedId == null || sending) return;
+
+    const conversationId = selectedId;
 
     setSending(true);
     setError("");
+
     try {
-      const newMessage = await sendMessage(selectedId, text);
-      if (!newMessage) throw new Error("Máy chủ không trả về tin nhắn.");
+      const newMessage = await sendMessage(conversationId, text);
+
+      if (!newMessage) {
+        throw new Error("Máy chủ không trả về tin nhắn.");
+      }
 
       setMessagesByConversation((prev) => ({
         ...prev,
-        [selectedId]: [...(prev[selectedId] || []), newMessage],
+        [conversationId]: [
+          ...(prev[conversationId] || []),
+          newMessage,
+        ],
       }));
+
       setConversations((prev) =>
-        prev.map((c) =>
-          c.id === selectedId
+        prev.map((conversation) =>
+          conversation.id === conversationId
             ? {
-                ...c,
+                ...conversation,
                 last_message: {
                   id: newMessage.id,
                   sender_id: newMessage.sender_id,
@@ -209,9 +287,10 @@ export default function Chat() {
                 },
                 updated_at: newMessage.sent_at,
               }
-            : c
+            : conversation
         )
       );
+
       setDraft("");
     } catch (err) {
       setError(err.message || "Không thể gửi tin nhắn.");
@@ -222,14 +301,23 @@ export default function Chat() {
 
   const handleStartConversation = async (user) => {
     if (startingUserId != null) return;
+
     setStartingUserId(user.id);
     setError("");
 
     try {
-      const conversation = await createConversation({ participant_id: user.id });
+      const conversation = await createConversation({
+        participant_id: user.id,
+      });
+
       const list = await getConversations();
+
       applyConversations(list);
-      if (conversation?.id != null) setSelectedId(conversation.id);
+
+      if (conversation?.id != null) {
+        setSelectedId(conversation.id);
+      }
+
       setMobileChatOpen(true);
       setNewChatOpen(false);
       setUserQuery("");
@@ -243,7 +331,9 @@ export default function Chat() {
 
   const handleUserQueryChange = (event) => {
     const value = event.target.value;
+
     setUserQuery(value);
+
     if (!value.trim()) {
       setUsers([]);
       setSearchingUsers(false);
@@ -260,14 +350,25 @@ export default function Chat() {
   return (
     <>
       <Navbar />
-      {videoCall.call.phase === 'idle' && videoCall.error && <p role="status" className={videoStyles.notice}>{videoCall.error}</p>}
-      {videoCall.call.phase !== 'idle' && <VideoCallDialog
-        call={videoCall.call}
-        error={videoCall.error}
-        conversation={conversations.find((item) => item.id === videoCall.call.conversationId)}
-        onAccept={videoCall.accept}
-        onClose={videoCall.close}
-      />}
+
+      {videoCall.call.phase === "idle" && videoCall.error && (
+        <p role="status" className={videoStyles.notice}>
+          {videoCall.error}
+        </p>
+      )}
+
+      {videoCall.call.phase !== "idle" && (
+        <VideoCallDialog
+          call={videoCall.call}
+          error={videoCall.error}
+          conversation={conversations.find(
+            (item) => item.id === videoCall.call.conversationId
+          )}
+          onAccept={videoCall.accept}
+          onClose={videoCall.close}
+        />
+      )}
+
       <main className={styles.page}>
         <div className={styles.shell}>
           <aside
@@ -277,6 +378,7 @@ export default function Chat() {
           >
             <div className={styles.sidebarHeader}>
               <h1 className={styles.title}>Đoạn chat</h1>
+
               <input
                 className={styles.search}
                 type="text"
@@ -284,18 +386,23 @@ export default function Chat() {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
               />
+
               <button
                 type="button"
                 className={styles.newChatToggle}
                 onClick={() => setNewChatOpen((prev) => !prev)}
               >
-                {newChatOpen ? "Đóng" : "+ Cuộc trò chuyện mới"}
+                {newChatOpen
+                  ? "Đóng"
+                  : "+ Cuộc trò chuyện mới"}
               </button>
+
               {error && (
                 <p className={styles.errorBanner} role="alert">
                   {error}
                 </p>
               )}
+
               {newChatOpen && (
                 <div className={styles.newChatPanel}>
                   <input
@@ -305,36 +412,63 @@ export default function Chat() {
                     value={userQuery}
                     onChange={handleUserQueryChange}
                   />
-                  {searchingUsers && <p className={styles.hint}>Đang tìm kiếm...</p>}
-                  {!searchingUsers && userQuery.trim() && users.length === 0 && (
-                    <p className={styles.hint}>Không tìm thấy người dùng.</p>
+
+                  {searchingUsers && (
+                    <p className={styles.hint}>
+                      Đang tìm kiếm...
+                    </p>
                   )}
+
+                  {!searchingUsers &&
+                    userQuery.trim() &&
+                    users.length === 0 && (
+                      <p className={styles.hint}>
+                        Không tìm thấy người dùng.
+                      </p>
+                    )}
+
                   <ul className={styles.userResults}>
                     {users.map((user) => (
-                      <li key={user.id} className={styles.userResult}>
+                      <li
+                        key={user.id}
+                        className={styles.userResult}
+                      >
                         <div
                           className={styles.resultAvatar}
                           style={
                             user.avatar
-                              ? { backgroundImage: `url('${assetUrl(user.avatar)}')` }
+                              ? {
+                                  backgroundImage: `url('${assetUrl(
+                                    user.avatar
+                                  )}')`,
+                                }
                               : undefined
                           }
                         >
-                          {(user.full_name || user.username || "U")
+                          {(user.full_name ||
+                            user.username ||
+                            "U")
                             .charAt(0)
                             .toUpperCase()}
                         </div>
+
                         <div className={styles.userInfo}>
                           <span className={styles.userName}>
                             {user.full_name || user.username}
                           </span>
-                          <span className={styles.userSub}>@{user.username}</span>
+
+                          <span className={styles.userSub}>
+                            @{user.username}
+                          </span>
                         </div>
+
                         <button
                           type="button"
                           className={styles.startBtn}
                           disabled={startingUserId != null}
-                          onClick={() => handleStartConversation(user)}
+                          onClick={() =>
+                            handleStartConversation(user)
+                          }
                         >
                           Chat
                         </button>
@@ -344,50 +478,84 @@ export default function Chat() {
                 </div>
               )}
             </div>
+
             <ul className={styles.conversationList}>
               {loadingConversations && (
-                <li className={styles.emptyState}>Đang tải cuộc trò chuyện...</li>
+                <li className={styles.emptyState}>
+                  Đang tải cuộc trò chuyện...
+                </li>
               )}
+
               {!loadingConversations &&
                 filteredConversations.map((conversation) => {
-                  const display = getConversationDisplay(conversation, currentUserId);
+                  const display = getConversationDisplay(
+                    conversation,
+                    currentUserId
+                  );
+
                   const last = conversation.last_message;
+
                   return (
                     <li key={conversation.id}>
                       <button
                         type="button"
-                        className={`${styles.conversationItem} ${
-                          conversation.id === selectedId ? styles.conversationItemActive : ""
+                        className={`${
+                          styles.conversationItem
+                        } ${
+                          conversation.id === selectedId
+                            ? styles.conversationItemActive
+                            : ""
                         }`}
-                        onClick={() => handleSelect(conversation.id)}
+                        onClick={() =>
+                          handleSelect(conversation.id)
+                        }
                       >
                         <div className={styles.avatarWrap}>
                           <div
                             className={styles.avatar}
                             style={
                               display.avatar
-                                ? { backgroundImage: `url('${assetUrl(display.avatar)}')` }
+                                ? {
+                                    backgroundImage: `url('${assetUrl(
+                                      display.avatar
+                                    )}')`,
+                                  }
                                 : undefined
                             }
                           >
-                            {!display.avatar && display.initials}
+                            {!display.avatar &&
+                              display.initials}
                           </div>
                         </div>
+
                         <div className={styles.conversationMeta}>
                           <div className={styles.conversationTop}>
-                            <span className={styles.conversationName}>{display.name}</span>
+                            <span className={styles.conversationName}>
+                              {display.name}
+                            </span>
+
                             <span className={styles.conversationTime}>
-                              {formatListTime(last?.sent_at || conversation.updated_at)}
+                              {formatListTime(
+                                last?.sent_at ||
+                                  conversation.updated_at
+                              )}
                             </span>
                           </div>
+
                           <div className={styles.conversationBottom}>
                             <span
-                              className={`${styles.lastMessage} ${
-                                conversation.unread_count ? styles.lastMessageUnread : ""
+                              className={`${
+                                styles.lastMessage
+                              } ${
+                                conversation.unread_count
+                                  ? styles.lastMessageUnread
+                                  : ""
                               }`}
                             >
-                              {last?.content || "Chưa có tin nhắn"}
+                              {last?.content ||
+                                "Chưa có tin nhắn"}
                             </span>
+
                             {conversation.unread_count > 0 && (
                               <span className={styles.unreadBadge}>
                                 {conversation.unread_count}
@@ -399,15 +567,21 @@ export default function Chat() {
                     </li>
                   );
                 })}
-              {!loadingConversations && filteredConversations.length === 0 && (
-                <li className={styles.emptyState}>Không tìm thấy cuộc trò chuyện</li>
-              )}
+
+              {!loadingConversations &&
+                filteredConversations.length === 0 && (
+                  <li className={styles.emptyState}>
+                    Không tìm thấy cuộc trò chuyện
+                  </li>
+                )}
             </ul>
           </aside>
 
           <section
             className={`${styles.chatPanel} ${
-              mobileChatOpen ? styles.chatPanelActiveMobile : ""
+              mobileChatOpen
+                ? styles.chatPanelActiveMobile
+                : ""
             }`}
           >
             {selectedConversation ? (
@@ -420,58 +594,111 @@ export default function Chat() {
                   >
                     Quay lại
                   </button>
+
                   <div className={styles.avatarWrap}>
                     <div className={styles.avatar}>
-                      {getConversationDisplay(selectedConversation, currentUserId).initials}
+                      {
+                        getConversationDisplay(
+                          selectedConversation,
+                          currentUserId
+                        ).initials
+                      }
                     </div>
                   </div>
+
                   <div className={styles.chatHeaderInfo}>
                     <div className={styles.chatHeaderName}>
-                      {getConversationDisplay(selectedConversation, currentUserId).name}
+                      {
+                        getConversationDisplay(
+                          selectedConversation,
+                          currentUserId
+                        ).name
+                      }
                     </div>
+
                     <div className={styles.chatHeaderStatus}>
-                      {selectedConversation.type === "GROUP" ? "Nhóm trò chuyện" : "Trò chuyện trực tiếp"}
+                      {selectedConversation.type === "GROUP"
+                        ? "Nhóm trò chuyện"
+                        : "Trò chuyện trực tiếp"}
                     </div>
                   </div>
+
                   <button
                     type="button"
                     className={videoStyles.callButton}
-                    disabled={!videoCall.online || videoCall.call.phase !== 'idle'}
-                    onClick={() => videoCall.start(selectedConversation.id)}
+                    disabled={
+                      !videoCall.online ||
+                      videoCall.call.phase !== "idle"
+                    }
+                    onClick={() =>
+                      videoCall.start(selectedConversation.id)
+                    }
                   >
                     Gọi video
                   </button>
                 </header>
 
                 <div className={styles.messages}>
-                  {loadingMessages && selectedMessages.length === 0 && (
-                    <div className={styles.emptyState}>Đang tải tin nhắn...</div>
-                  )}
-                  {!loadingMessages && selectedMessages.length === 0 && (
-                    <div className={styles.emptyState}>Chưa có tin nhắn. Hãy bắt đầu trò chuyện!</div>
-                  )}
+                  {loadingMessages &&
+                    selectedMessages.length === 0 && (
+                      <div className={styles.emptyState}>
+                        Đang tải tin nhắn...
+                      </div>
+                    )}
+
+                  {!loadingMessages &&
+                    selectedMessages.length === 0 && (
+                      <div className={styles.emptyState}>
+                        Chưa có tin nhắn. Hãy bắt đầu trò chuyện!
+                      </div>
+                    )}
+
                   {selectedMessages.map((message) => {
-                    const isMe = currentUserId != null && message.sender_id === currentUserId;
+                    const isMe =
+                      currentUserId != null &&
+                      Number(message.sender_id) === currentUserId;
+
                     return (
                       <div
                         key={message.id}
-                        className={`${styles.messageRow} ${
-                          isMe ? styles.messageRowMe : styles.messageRowThem
+                        className={`${
+                          styles.messageRow
+                        } ${
+                          isMe
+                            ? styles.messageRowMe
+                            : styles.messageRowThem
                         }`}
                       >
-                        <div
-                          className={`${styles.bubble} ${
-                            isMe ? styles.bubbleMe : styles.bubbleThem
-                          }`}
-                        >
-                          <span>{message.content}</span>
-                          <span className={styles.messageTime}>
-                            {formatMessageTime(message.sent_at)}
-                          </span>
+                        <div className={styles.messageContent}>
+                          <div
+                            className={`${
+                              styles.bubble
+                            } ${
+                              isMe
+                                ? styles.bubbleMe
+                                : styles.bubbleThem
+                            }`}
+                          >
+                            <span>{message.content}</span>
+
+                            <span className={styles.messageTime}>
+                              {formatMessageTime(message.sent_at)}
+                            </span>
+                          </div>
+
+                          <div className={styles.messageReaction}>
+                            <Reaction
+                              key={`${selectedId}-${message.id}`}
+                              targetType="message"
+                              targetId={message.id}
+                              currentUser={currentUser}
+                            />
+                          </div>
                         </div>
                       </div>
                     );
                   })}
+
                   <div ref={messagesEndRef} />
                 </div>
 
@@ -484,6 +711,7 @@ export default function Chat() {
                     onChange={(e) => setDraft(e.target.value)}
                     onKeyDown={handleComposerKeyDown}
                   />
+
                   <button
                     type="button"
                     className={styles.sendBtn}

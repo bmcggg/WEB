@@ -11,6 +11,7 @@ import Search from './pages/Search';
 import Chat from "./pages/chat/Chat";
 import Notification from "./pages/Notification/Notification";
 import Friends from "./pages/friends/Friends";
+import Admin from "./pages/admin/Admin";
 
 export default function App() {
   return (
@@ -28,6 +29,7 @@ export default function App() {
         <Route path="/search" element={<SessionGuard><Search /></SessionGuard>} />
         <Route path="/chat" element={<SessionGuard><Chat /></SessionGuard>} />
         <Route path="/notifications" element={<SessionGuard><Notification /></SessionGuard>} />
+        <Route path="/admin" element={<SessionGuard><Admin /></SessionGuard>} />
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
     </BrowserRouter>

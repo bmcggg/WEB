@@ -445,3 +445,56 @@
     display: none;
   }
 }
+
+/* Khu vực nội dung tin nhắn và reaction */
+.messageContent {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  max-width: min(75%, 560px);
+  min-width: 0;
+}
+
+.messageRowMe .messageContent {
+  align-items: flex-end;
+}
+
+.messageReaction {
+  position: relative;
+  margin-top: 5px;
+  max-width: 100%;
+  z-index: 2;
+}
+
+/* Điều chỉnh kích thước reaction trong chat */
+.messageReaction :global(.reactionWrapper) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.messageReaction :global(.mainLikeBtn) {
+  font-size: 12px;
+  padding: 3px 8px;
+}
+
+.messageReaction :global(.reactionSummary) {
+  font-size: 12px;
+  padding: 3px 7px;
+}
+
+.messageReaction :global(.reactionPickerPopup) {
+  z-index: 20;
+}
+
+.messageReaction :global(.reactionError) {
+  font-size: 11px;
+  max-width: 220px;
+}
+
+@media (max-width: 640px) {
+  .messageContent {
+    max-width: 85%;
+  }
+}

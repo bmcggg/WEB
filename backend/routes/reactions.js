@@ -10,6 +10,7 @@ router.use(authenticate);
 // GET /api/reactions/post/:targetId
 // GET /api/reactions/comment/:targetId
 // GET /api/reactions/story/:targetId
+// GET /api/reactions/message/:targetId
 router.get(
     '/:targetType/:targetId',
     reactionController.getReactions

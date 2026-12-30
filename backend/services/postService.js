@@ -216,6 +216,91 @@ class PostService {
         });
     }
 
+
+    async adminDeletePost(postId) {
+        return transaction(async (unit) => {
+            const postResult = await new sql.Request(unit)
+                .input('id', sql.Int, postId)
+                .query(`
+                    SELECT id
+                    FROM dbo.posts WITH (UPDLOCK, HOLDLOCK)
+                    WHERE id = @id;
+                `);
+
+            if (!postResult.recordset.length) {
+                throw new HttpError(404, 'Không tìm thấy bài viết.');
+            }
+
+            // Collect media paths before cascading/deleting rows.
+            const mediaResult = await new sql.Request(unit)
+                .input('id', sql.Int, postId)
+                .query(`
+                    SELECT media_url
+                    FROM dbo.post_media
+                    WHERE post_id = @id
+                    UNION
+                    SELECT cm.media_url
+                    FROM dbo.comment_media cm
+                    INNER JOIN dbo.comments c ON c.id = cm.comment_id
+                    WHERE c.post_id = @id;
+                `);
+
+            // Notifications/reactions have NO ACTION references to comments.
+            await new sql.Request(unit).input('id', sql.Int, postId).query(`
+                DELETE FROM dbo.notifications
+                WHERE post_id = @id
+                   OR comment_id IN (SELECT id FROM dbo.comments WHERE post_id = @id);
+
+                DELETE FROM dbo.reactions
+                WHERE post_id = @id
+                   OR comment_id IN (SELECT id FROM dbo.comments WHERE post_id = @id);
+
+                DELETE FROM dbo.saved_posts
+                WHERE post_id = @id;
+            `);
+
+            // Delete nested comments from leaves to roots because parent_comment_id
+            // is configured with ON DELETE NO ACTION in schema.sql.
+            while (true) {
+                const deleted = await new sql.Request(unit).input('id', sql.Int, postId).query(`
+                    DELETE c
+                    FROM dbo.comments c
+                    WHERE c.post_id = @id
+                      AND NOT EXISTS (
+                          SELECT 1
+                          FROM dbo.comments child
+                          WHERE child.parent_comment_id = c.id
+                      );
+
+                    SELECT @@ROWCOUNT AS deleted_count;
+                `);
+
+                if (!deleted.recordset[0]?.deleted_count) break;
+            }
+
+            const remaining = await new sql.Request(unit)
+                .input('id', sql.Int, postId)
+                .query('SELECT COUNT(*) AS total FROM dbo.comments WHERE post_id = @id;');
+
+            if (remaining.recordset[0].total > 0) {
+                throw new HttpError(409, 'Không thể xóa bài viết vì cấu trúc bình luận đang tham chiếu vòng hoặc không hợp lệ.');
+            }
+
+            // Keep already-shared copies as independent posts instead of allowing
+            // the shared_from_id NO ACTION FK to block moderation deletion.
+            await new sql.Request(unit)
+                .input('id', sql.Int, postId)
+                .query('UPDATE dbo.posts SET shared_from_id = NULL WHERE shared_from_id = @id;');
+
+            // shares and post_media are configured to cascade when the post is deleted.
+            await new sql.Request(unit)
+                .input('id', sql.Int, postId)
+                .query('DELETE FROM dbo.posts WHERE id = @id;');
+
+            return mediaResult.recordset.map((item) => item.media_url);
+        });
+    }
+
     async savePost(postId, viewer) {
         await transaction(async (unit) => {
             const post = await lockPost(unit, postId);

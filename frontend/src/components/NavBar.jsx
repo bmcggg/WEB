@@ -182,6 +182,11 @@ export default function Navbar() {
           <Link to="/saved" className={styles.iconBtn} title="Đã lưu" aria-label="Đã lưu">
             🔖
           </Link>
+          {String(user.role || "").toUpperCase() === "ADMIN" && (
+            <Link to="/admin" className={styles.adminNavLink} title="Quản trị hệ thống" aria-label="Quản trị hệ thống">
+              🛡️ <span>Admin</span>
+            </Link>
+          )}
 
           {/* Nút bật/tắt nhanh Dark mode */}
           <button
